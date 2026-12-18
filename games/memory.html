@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>记忆翻牌</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/site.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <div class="topbar">
+        <a class="back-link" href="../index.html">← 返回游戏列表</a>
+      </div>
+      <header class="game-header">
+        <h1>记忆翻牌</h1>
+        <p class="lead">每次翻开两张牌。图案相同就会留下，全部配对即获胜。</p>
+      </header>
+
+      <div class="hud">
+        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
+        <div class="stat"><span>步数</span><strong id="moves">0</strong></div>
+        <div class="stat"><span>用时</span><strong id="time">0:00</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="board-stage">
+          <div class="memory-board" id="board" aria-label="记忆翻牌棋盘"></div>
+          <div class="overlay" id="overlay">
+            <div>
+              <h2 id="overlay-title">全部配对成功</h2>
+              <p id="overlay-text">干得漂亮。</p>
+              <div class="overlay-actions">
+                <button class="btn btn-primary" id="overlay-restart" type="button">再来一局</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="restart" type="button">重新开始</button>
+        </div>
+        <p class="hint">点击或轻触翻牌。键盘可用方向键选择，回车或空格翻开，R 重新开始。</p>
+      </section>
+    </main>
+    <script src="../js/memory.js"></script>
+  </body>
+</html>
