@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>2048</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/site.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <div class="topbar">
+        <a class="back-link" href="../index.html">← 返回游戏列表</a>
+      </div>
+      <header class="game-header">
+        <h1>2048</h1>
+        <p class="lead">朝一个方向滑动，相同数字会合并。目标是合成 2048。</p>
+      </header>
+
+      <div class="hud">
+        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
+        <div class="stat"><span>最高分</span><strong id="best">0</strong></div>
+        <div class="stat"><span>最大方块</span><strong id="max-tile">2</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="board-stage">
+          <div class="board-2048" id="board" aria-label="2048 棋盘">
+            <div class="grid-2048" id="grid"></div>
+            <div class="tiles-2048" id="tiles"></div>
+          </div>
+          <div class="overlay" id="overlay">
+            <div>
+              <h2 id="overlay-title">游戏结束</h2>
+              <p id="overlay-text">没有可移动的步数了。</p>
+              <div class="overlay-actions">
+                <button class="btn" id="overlay-continue" type="button" hidden>继续挑战</button>
+                <button class="btn btn-primary" id="overlay-restart" type="button">重新开始</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="dpad" aria-label="方向键">
+          <button class="up" type="button" data-dir="up" aria-label="向上">▲</button>
+          <button class="left" type="button" data-dir="left" aria-label="向左">◀</button>
+          <button class="down" type="button" data-dir="down" aria-label="向下">▼</button>
+          <button class="right" type="button" data-dir="right" aria-label="向右">▶</button>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="restart" type="button">重新开始</button>
+          <button class="btn" id="undo" type="button">撤销一步</button>
+        </div>
+        <p class="hint">方向键或 WASD 滑动，R 重新开始，Z 撤销。手机可在棋盘上滑动。</p>
+      </section>
+    </main>
+    <script src="../js/game-2048.js"></script>
+  </body>
+</html>
