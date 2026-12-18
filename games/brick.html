@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>打砖块</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/site.css" />
+  </head>
+  <body>
+    <main class="game-shell">
+      <div class="topbar">
+        <a class="back-link" href="../index.html">← 返回游戏列表</a>
+      </div>
+      <header class="game-header">
+        <h1>打砖块</h1>
+        <p class="lead">移动挡板接住小球，把上方砖块全部击碎。漏球会失去一条生命。</p>
+      </header>
+
+      <div class="hud">
+        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
+        <div class="stat"><span>最高分</span><strong id="best">0</strong></div>
+        <div class="stat"><span>生命</span><strong id="lives">3</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="board-stage">
+          <div class="brick-wrap">
+            <canvas id="brick-canvas" width="480" height="640" aria-label="打砖块场地"></canvas>
+          </div>
+          <div class="overlay" id="overlay">
+            <div>
+              <h2 id="overlay-title">游戏结束</h2>
+              <p id="overlay-text">再来一局吧。</p>
+              <div class="overlay-actions">
+                <button class="btn btn-primary" id="overlay-restart" type="button">重新开始</button>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="paddle-pad" aria-label="挡板控制">
+          <button type="button" data-dir="left" aria-label="向左">◀ 左移</button>
+          <button type="button" data-dir="right" aria-label="向右">右移 ▶</button>
+        </div>
+        <div class="toolbar">
+          <button class="btn btn-primary" id="restart" type="button">重新开始</button>
+          <button class="btn" id="pause" type="button">暂停</button>
+        </div>
+        <p class="hint">方向键或 A/D 移动挡板，空格发球或暂停，R 重新开始。鼠标、触屏可拖动挡板，手机也可用下方左右键。</p>
+      </section>
+    </main>
+    <script src="../js/brick.js"></script>
+  </body>
+</html>

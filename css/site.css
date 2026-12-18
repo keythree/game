@@ -276,6 +276,7 @@ button,
 }
 
 .snake-wrap,
+.brick-wrap,
 .board-2048,
 .memory-board {
   touch-action: none;
@@ -293,6 +294,38 @@ button,
   background: #121922;
   border-radius: 16px;
   display: block;
+}
+
+.brick-wrap {
+  display: grid;
+  place-items: center;
+}
+
+#brick-canvas {
+  width: min(100%, 480px);
+  height: auto;
+  background: #121922;
+  border-radius: 16px;
+  display: block;
+  cursor: none;
+}
+
+.paddle-pad {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px auto 0;
+  max-width: 320px;
+}
+
+.paddle-pad button {
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
 }
 
 .dpad {
@@ -447,10 +480,26 @@ button,
   .dpad {
     display: grid;
   }
+
+  .paddle-pad {
+    display: grid;
+  }
+
+  #brick-canvas {
+    cursor: pointer;
+  }
 }
 
 @media (hover: none) {
   .dpad {
     display: grid;
+  }
+
+  .paddle-pad {
+    display: grid;
+  }
+
+  #brick-canvas {
+    cursor: pointer;
   }
 }
