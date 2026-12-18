@@ -196,6 +196,15 @@
     }
   }
 
+  function hitsPaddle() {
+    if (ball.vy <= 0) return false;
+    const nearestX = Math.max(paddleX, Math.min(ball.x, paddleX + PADDLE_WIDTH));
+    const nearestY = Math.max(PADDLE_Y, Math.min(ball.y, PADDLE_Y + PADDLE_HEIGHT));
+    const dx = ball.x - nearestX;
+    const dy = ball.y - nearestY;
+    return dx * dx + dy * dy <= BALL_RADIUS * BALL_RADIUS;
+  }
+
   function bouncePaddle() {
     const hit = (ball.x - paddleX) / PADDLE_WIDTH;
     const offset = Math.max(-1, Math.min(1, hit * 2 - 1));
@@ -204,7 +213,7 @@
     ball.vx = Math.cos(angle) * nextSpeed;
     ball.vy = Math.sin(angle) * nextSpeed;
     if (ball.vy > -80) ball.vy = -80;
-    ball.y = PADDLE_Y - BALL_RADIUS - 0.5;
+    ball.y = Math.min(ball.y, PADDLE_Y - BALL_RADIUS - 0.5);
   }
 
   function hitBrick(brick) {
@@ -253,15 +262,7 @@
         ball.vy = Math.abs(ball.vy);
       }
 
-      if (
-        ball.vy > 0 &&
-        ball.y + BALL_RADIUS >= PADDLE_Y &&
-        ball.y - BALL_RADIUS <= PADDLE_Y + PADDLE_HEIGHT &&
-        ball.x >= paddleX - 2 &&
-        ball.x <= paddleX + PADDLE_WIDTH + 2
-      ) {
-        bouncePaddle();
-      }
+      if (hitsPaddle()) bouncePaddle();
 
       for (let b = 0; b < bricks.length; b += 1) {
         if (bricks[b].alive && hitBrick(bricks[b])) break;
@@ -279,6 +280,7 @@
   }
 
   function update(dt) {
+    if (paused || over) return;
     let move = 0;
     if (keys.left || pad.left) move -= 1;
     if (keys.right || pad.right) move += 1;
@@ -294,7 +296,6 @@
       ball.y = PADDLE_Y - BALL_RADIUS - 1;
       return;
     }
-    if (paused || over) return;
     stepBall(dt);
   }
 
@@ -381,6 +382,7 @@
       keys.right = true;
     } else if (key === " " || key === "spacebar") {
       event.preventDefault();
+      if (event.repeat) return;
       if (waiting && !paused && !over) launchBall();
       else togglePause();
     } else if (key === "r") {
@@ -396,14 +398,27 @@
     if (key === "arrowright" || key === "d") keys.right = false;
   }
 
+  function releaseHeldControls() {
+    keys.left = false;
+    keys.right = false;
+    pad.left = false;
+    pad.right = false;
+  }
+
   canvas.addEventListener("pointerdown", (event) => {
     canvas.setPointerCapture(event.pointerId);
     pointerX = canvasPoint(event);
-    if (waiting && !paused && !over) launchBall();
-    else if (paused && !over) togglePause();
+    if (waiting && !paused && !over) {
+      paddleX = clampPaddle(pointerX - PADDLE_WIDTH / 2);
+      placeBallOnPaddle();
+      launchBall();
+    } else if (paused && !over) {
+      togglePause();
+    }
   });
 
   canvas.addEventListener("pointermove", (event) => {
+    if (paused || over) return;
     if (event.pointerType === "mouse" || event.buttons || event.pressure > 0) {
       pointerX = canvasPoint(event);
     }
@@ -433,6 +448,7 @@
   pauseBtn.addEventListener("click", togglePause);
   window.addEventListener("keydown", onKeyDown);
   window.addEventListener("keyup", onKeyUp);
+  window.addEventListener("blur", releaseHeldControls);
   window.addEventListener("resize", () => {
     resizeCanvas();
     draw();
