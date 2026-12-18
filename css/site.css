@@ -512,3 +512,46 @@ button,
     cursor: pointer;
   }
 }
+
+.brick-page {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.brick-page .game-header {
+  margin-bottom: 10px;
+}
+
+.brick-page .game-header h1 {
+  margin-bottom: 6px;
+}
+
+@media (max-width: 720px) {
+  .brick-page .hud {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .brick-page .hud .stat:last-child {
+    grid-column: auto;
+  }
+
+  .brick-page .stat {
+    padding: 8px 10px;
+  }
+
+  .brick-page .stat strong {
+    font-size: 20px;
+  }
+
+  .brick-page .lead {
+    font-size: 14px;
+  }
+
+  .brick-page .panel {
+    padding: 12px;
+  }
+
+  .brick-page .hint {
+    font-size: 13px;
+  }
+}

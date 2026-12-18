@@ -1,6 +1,6 @@
 (() => {
   const WIDTH = 480;
-  const HEIGHT = 640;
+  const HEIGHT = 540;
   const BRICK_COLS = 8;
   const BRICK_ROWS = 5;
   const BRICK_GAP = 8;
@@ -47,24 +47,31 @@
 
   bestEl.textContent = String(best);
 
-  function resizeCanvas() {
-    const parentWidth = canvas.parentElement.clientWidth || WIDTH;
-    const below = document.querySelector(".brick-controls");
-    const belowHeight = below ? below.offsetHeight : 0;
-    const top = canvas.getBoundingClientRect().top;
-    const available = Math.max(240, window.innerHeight - top - belowHeight - 48);
-    let cssWidth = Math.min(WIDTH, parentWidth);
-    let cssHeight = cssWidth * (HEIGHT / WIDTH);
-    if (cssHeight > available) {
-      cssHeight = available;
-      cssWidth = cssHeight * (WIDTH / HEIGHT);
-    }
+  function applyCanvasSize(cssWidth, cssHeight) {
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     canvas.style.width = cssWidth + "px";
     canvas.style.height = cssHeight + "px";
     canvas.width = Math.round(cssWidth * dpr);
     canvas.height = Math.round(cssHeight * dpr);
     ctx.setTransform((cssWidth * dpr) / WIDTH, 0, 0, (cssHeight * dpr) / HEIGHT, 0, 0);
+  }
+
+  function resizeCanvas() {
+    const parentWidth = canvas.parentElement.clientWidth || WIDTH;
+    let cssWidth = Math.min(WIDTH, parentWidth);
+    let cssHeight = cssWidth * (HEIGHT / WIDTH);
+    applyCanvasSize(cssWidth, cssHeight);
+
+    for (let i = 0; i < 3; i += 1) {
+      const pageHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      const overflow = pageHeight - window.innerHeight;
+      if (overflow <= 1) break;
+      const box = canvas.getBoundingClientRect();
+      cssHeight = Math.max(220, box.height - overflow);
+      cssWidth = Math.min(parentWidth, cssHeight * (WIDTH / HEIGHT));
+      cssHeight = cssWidth * (HEIGHT / WIDTH);
+      applyCanvasSize(cssWidth, cssHeight);
+    }
   }
 
   function brickWidth() {
