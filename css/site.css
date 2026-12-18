@@ -276,6 +276,7 @@ button,
 }
 
 .snake-wrap,
+.brick-wrap,
 .board-2048,
 .memory-board {
   touch-action: none;
@@ -293,6 +294,47 @@ button,
   background: #121922;
   border-radius: 16px;
   display: block;
+}
+
+.brick-wrap {
+  display: grid;
+  place-items: center;
+}
+
+.brick-controls .toolbar,
+.brick-controls .hint {
+  margin-top: 10px;
+}
+
+.brick-controls .paddle-pad {
+  margin-top: 10px;
+}
+
+#brick-canvas {
+  width: min(100%, 480px);
+  height: auto;
+  background: #121922;
+  border-radius: 16px;
+  display: block;
+  cursor: none;
+}
+
+.paddle-pad {
+  display: none;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 16px auto 0;
+  max-width: 320px;
+}
+
+.paddle-pad button {
+  height: 48px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--bg-elev);
+  color: var(--text);
+  font-size: 16px;
+  cursor: pointer;
 }
 
 .dpad {
@@ -447,10 +489,69 @@ button,
   .dpad {
     display: grid;
   }
+
+  .paddle-pad {
+    display: grid;
+  }
+
+  #brick-canvas {
+    cursor: pointer;
+  }
 }
 
 @media (hover: none) {
   .dpad {
     display: grid;
+  }
+
+  .paddle-pad {
+    display: grid;
+  }
+
+  #brick-canvas {
+    cursor: pointer;
+  }
+}
+
+.brick-page {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.brick-page .game-header {
+  margin-bottom: 10px;
+}
+
+.brick-page .game-header h1 {
+  margin-bottom: 6px;
+}
+
+@media (max-width: 720px) {
+  .brick-page .hud {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .brick-page .hud .stat:last-child {
+    grid-column: auto;
+  }
+
+  .brick-page .stat {
+    padding: 8px 10px;
+  }
+
+  .brick-page .stat strong {
+    font-size: 20px;
+  }
+
+  .brick-page .lead {
+    font-size: 14px;
+  }
+
+  .brick-page .panel {
+    padding: 12px;
+  }
+
+  .brick-page .hint {
+    font-size: 13px;
   }
 }
