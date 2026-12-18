@@ -38,15 +38,17 @@
             </div>
           </div>
         </div>
-        <div class="paddle-pad" aria-label="挡板控制">
-          <button type="button" data-dir="left" aria-label="向左">◀ 左移</button>
-          <button type="button" data-dir="right" aria-label="向右">右移 ▶</button>
+        <div class="brick-controls">
+          <div class="paddle-pad" aria-label="挡板控制">
+            <button type="button" data-dir="left" aria-label="向左">◀ 左移</button>
+            <button type="button" data-dir="right" aria-label="向右">右移 ▶</button>
+          </div>
+          <div class="toolbar">
+            <button class="btn btn-primary" id="restart" type="button">重新开始</button>
+            <button class="btn" id="pause" type="button">暂停</button>
+          </div>
+          <p class="hint">方向键或 A/D 移动挡板，空格发球或暂停，R 重新开始。鼠标、触屏可拖动挡板，手机也可用下方左右键。</p>
         </div>
-        <div class="toolbar">
-          <button class="btn btn-primary" id="restart" type="button">重新开始</button>
-          <button class="btn" id="pause" type="button">暂停</button>
-        </div>
-        <p class="hint">方向键或 A/D 移动挡板，空格发球或暂停，R 重新开始。鼠标、触屏可拖动挡板，手机也可用下方左右键。</p>
       </section>
     </main>
     <script src="../js/brick.js"></script>

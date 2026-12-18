@@ -301,6 +301,15 @@ button,
   place-items: center;
 }
 
+.brick-controls .toolbar,
+.brick-controls .hint {
+  margin-top: 10px;
+}
+
+.brick-controls .paddle-pad {
+  margin-top: 10px;
+}
+
 #brick-canvas {
   width: min(100%, 480px);
   height: auto;

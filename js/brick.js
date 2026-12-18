@@ -48,8 +48,17 @@
   bestEl.textContent = String(best);
 
   function resizeCanvas() {
-    const cssWidth = Math.min(WIDTH, canvas.parentElement.clientWidth || WIDTH);
-    const cssHeight = cssWidth * (HEIGHT / WIDTH);
+    const parentWidth = canvas.parentElement.clientWidth || WIDTH;
+    const below = document.querySelector(".brick-controls");
+    const belowHeight = below ? below.offsetHeight : 0;
+    const top = canvas.getBoundingClientRect().top;
+    const available = Math.max(240, window.innerHeight - top - belowHeight - 48);
+    let cssWidth = Math.min(WIDTH, parentWidth);
+    let cssHeight = cssWidth * (HEIGHT / WIDTH);
+    if (cssHeight > available) {
+      cssHeight = available;
+      cssWidth = cssHeight * (WIDTH / HEIGHT);
+    }
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     canvas.style.width = cssWidth + "px";
     canvas.style.height = cssHeight + "px";
@@ -168,11 +177,7 @@
   }
 
   function togglePause() {
-    if (over) return;
-    if (waiting && !paused) {
-      launchBall();
-      return;
-    }
+    if (over || waiting) return;
     paused = !paused;
     pauseBtn.textContent = paused ? "继续" : "暂停";
     if (paused) {
@@ -369,7 +374,8 @@
       keys.right = true;
     } else if (key === " " || key === "spacebar") {
       event.preventDefault();
-      togglePause();
+      if (waiting && !paused && !over) launchBall();
+      else togglePause();
     } else if (key === "r") {
       reset();
     } else if (key === "enter" && over) {
@@ -427,5 +433,9 @@
 
   resizeCanvas();
   reset();
+  requestAnimationFrame(() => {
+    resizeCanvas();
+    draw();
+  });
   requestAnimationFrame(loop);
 })();
