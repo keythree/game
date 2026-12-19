@@ -622,6 +622,10 @@
     quizFeedback.textContent = "";
     quizHint.hidden = true;
     quizVisual.hidden = true;
+    // 钟面是题目本身，必须立即显示；圆点/十格盘是提示，答错后才显示
+    if (activeQuestion.visual && activeQuestion.visual.type === "clock") {
+      drawVisual(activeQuestion);
+    }
     quizChoices.innerHTML = "";
     activeQuestion.choices.forEach((choice, i) => {
       const btn = document.createElement("button");
