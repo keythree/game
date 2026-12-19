@@ -36,14 +36,27 @@
 
   bestEl.textContent = String(best);
 
-  function resizeCanvas() {
-    const cssSize = Math.min(520, canvas.parentElement.clientWidth || 520);
+  function applyCanvasSize(cssSize) {
     const dpr = Math.max(1, window.devicePixelRatio || 1);
     canvas.style.width = cssSize + "px";
     canvas.style.height = cssSize + "px";
     canvas.width = Math.round(cssSize * dpr);
     canvas.height = Math.round(cssSize * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function resizeCanvas() {
+    const parentWidth = canvas.parentElement.clientWidth || 520;
+    let cssSize = Math.min(520, parentWidth);
+    applyCanvasSize(cssSize);
+
+    for (let i = 0; i < 3; i += 1) {
+      const pageHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
+      const overflow = pageHeight - window.innerHeight;
+      if (overflow <= 1) break;
+      cssSize = Math.max(220, cssSize - overflow);
+      applyCanvasSize(cssSize);
+    }
   }
 
   function emptyCells() {
@@ -240,21 +253,37 @@
     }
   }
 
-  canvas.addEventListener("pointerdown", (event) => {
-    touchStart = { x: event.clientX, y: event.clientY };
-  });
-
-  canvas.addEventListener("pointerup", (event) => {
+  function handleSwipe(event) {
     if (!touchStart) return;
     const dx = event.clientX - touchStart.x;
     const dy = event.clientY - touchStart.y;
-    touchStart = null;
     if (Math.hypot(dx, dy) < 24) return;
     if (Math.abs(dx) > Math.abs(dy)) setDirection(dx > 0 ? "right" : "left");
     else setDirection(dy > 0 ? "down" : "up");
+    touchStart = { x: event.clientX, y: event.clientY };
+  }
+
+  canvas.addEventListener("pointerdown", (event) => {
+    canvas.setPointerCapture(event.pointerId);
+    touchStart = { x: event.clientX, y: event.clientY };
+  });
+
+  canvas.addEventListener("pointermove", handleSwipe);
+
+  canvas.addEventListener("pointerup", (event) => {
+    handleSwipe(event);
+    touchStart = null;
+  });
+
+  canvas.addEventListener("pointercancel", () => {
+    touchStart = null;
   });
 
   document.querySelectorAll(".dpad button").forEach((button) => {
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      setDirection(button.dataset.dir);
+    });
     button.addEventListener("click", () => setDirection(button.dataset.dir));
   });
 
@@ -272,5 +301,9 @@
 
   resizeCanvas();
   reset();
+  requestAnimationFrame(() => {
+    resizeCanvas();
+    draw();
+  });
   requestAnimationFrame(loop);
 })();

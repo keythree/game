@@ -27,6 +27,7 @@ body {
 
 body {
   font-family: var(--font);
+  overscroll-behavior-y: none;
   color: var(--text);
   background:
     radial-gradient(1200px 600px at 10% -10%, rgba(240, 163, 94, 0.16), transparent 55%),
@@ -42,6 +43,7 @@ a {
 button,
 .btn {
   font-family: inherit;
+  touch-action: manipulation;
 }
 
 .page {
@@ -335,6 +337,8 @@ button,
   color: var(--text);
   font-size: 16px;
   cursor: pointer;
+  touch-action: none;
+  user-select: none;
 }
 
 .dpad {

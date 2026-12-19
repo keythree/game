@@ -90,7 +90,7 @@
     focusIndex = 0;
     overlay.classList.remove("is-visible");
     updateHud();
-    cards[0].button.focus();
+    if (!window.matchMedia("(hover: none)").matches) cards[0].button.focus();
   }
 
   function flip(index) {

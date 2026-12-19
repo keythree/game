@@ -21,6 +21,7 @@
   let keepPlaying = false;
   let over = false;
   let touchStart = null;
+  let swiped = false;
 
   bestEl.textContent = String(best);
 
@@ -239,22 +240,39 @@
     }
   }
 
-  board.addEventListener("pointerdown", (event) => {
-    touchStart = { x: event.clientX, y: event.clientY };
-  });
-
-  board.addEventListener("pointerup", (event) => {
-    if (!touchStart) return;
+  function handleSwipe(event) {
+    if (!touchStart || swiped) return;
     const dx = event.clientX - touchStart.x;
     const dy = event.clientY - touchStart.y;
-    touchStart = null;
     if (Math.hypot(dx, dy) < 24) return;
     if (overlay.classList.contains("is-visible") && !keepPlaying) return;
     if (Math.abs(dx) > Math.abs(dy)) move(dx > 0 ? "right" : "left");
     else move(dy > 0 ? "down" : "up");
+    swiped = true;
+  }
+
+  board.addEventListener("pointerdown", (event) => {
+    board.setPointerCapture(event.pointerId);
+    touchStart = { x: event.clientX, y: event.clientY };
+    swiped = false;
+  });
+
+  board.addEventListener("pointermove", handleSwipe);
+
+  board.addEventListener("pointerup", (event) => {
+    handleSwipe(event);
+    touchStart = null;
+  });
+
+  board.addEventListener("pointercancel", () => {
+    touchStart = null;
   });
 
   document.querySelectorAll(".dpad button").forEach((button) => {
+    button.addEventListener("pointerdown", (event) => {
+      event.preventDefault();
+      move(button.dataset.dir);
+    });
     button.addEventListener("click", () => move(button.dataset.dir));
   });
 
