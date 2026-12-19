@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>数学世界 · 3D 方块冒险</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/site.css" />
+    <link rel="stylesheet" href="../css/math-world.css" />
+  </head>
+  <body class="world-page">
+    <canvas id="scene" aria-label="3D 方块世界"></canvas>
+
+    <!-- 顶部 HUD -->
+    <div class="world-hud">
+      <a class="back-link" href="../index.html">← 返回</a>
+      <span id="hud-progress" class="progress">⭐ 宝箱 0 / 5</span>
+      <button class="mini-btn" id="reset-btn" type="button">重新开始</button>
+    </div>
+
+    <div id="toast" class="toast" role="status"></div>
+    <div id="banner" class="banner" role="status"></div>
+    <div class="crosshair" aria-hidden="true"></div>
+    <div id="cross-tip" class="cross-tip"></div>
+    <div id="resume-hint" class="resume-hint">点击画面继续视角</div>
+
+    <!-- 方块热栏 -->
+    <div id="hotbar" class="hotbar" aria-label="我的方块"></div>
+
+    <!-- 触屏控制 -->
+    <div id="joy-zone" class="joy-zone" aria-label="移动摇杆">
+      <div id="joy-knob" class="joy-knob"></div>
+    </div>
+    <div class="touch-buttons">
+      <button id="btn-interact" class="tbtn accent" type="button">互动</button>
+      <button id="btn-jump" class="tbtn" type="button">跳</button>
+      <button id="btn-break" class="tbtn" type="button">挖</button>
+      <button id="btn-place" class="tbtn" type="button">放</button>
+    </div>
+
+    <!-- 答题弹窗 -->
+    <div id="quiz" class="quiz" role="dialog" aria-modal="true" aria-label="数学宝箱挑战">
+      <div class="quiz-card">
+        <div class="quiz-head">
+          <span id="quiz-kind" class="quiz-kind">加法宝箱</span>
+          <button id="quiz-close" class="mini-btn" type="button">稍后再答</button>
+        </div>
+        <p id="quiz-text" class="quiz-text">3 + 4 = ?</p>
+        <div id="quiz-choices" class="quiz-choices"></div>
+        <p id="quiz-feedback" class="quiz-feedback" role="status"></p>
+        <p id="quiz-hint" class="quiz-hint" hidden></p>
+        <canvas id="quiz-visual" class="quiz-visual" width="280" height="150" hidden></canvas>
+      </div>
+    </div>
+
+    <!-- 开始界面 -->
+    <div id="start-overlay" class="start-overlay">
+      <div class="start-card">
+        <p class="eyebrow">3D 方块冒险</p>
+        <h1>数学世界</h1>
+        <p id="start-desc" class="lead">
+          探索方块世界，找到 5 个数学宝箱。答对题目赢方块，自由建造你的城堡！
+          全部答对，城堡大门就会打开。进度自动保存。
+        </p>
+        <ul class="start-help">
+          <li><strong>电脑：</strong>WASD 移动 · 空格跳 · 鼠标转视角 · 左键挖 / 右键放 · E 开宝箱 · 1-6 选方块</li>
+          <li><strong>手机 / 平板：</strong>左下摇杆移动 · 滑动屏幕转视角 · 右下按钮 跳 / 挖 / 放 / 互动</li>
+        </ul>
+        <button id="start-btn" class="btn btn-primary big" type="button">进入世界</button>
+      </div>
+    </div>
+
+    <script src="../js/vendor/three.min.js"></script>
+    <script src="../js/math-questions.js"></script>
+    <script src="../js/math-world.js"></script>
+  </body>
+</html>
