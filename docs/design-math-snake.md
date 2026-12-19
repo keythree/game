@@ -157,7 +157,7 @@ main.game-shell
 ```
 
 ### 6.2 关键元素说明
-- `#snake-canvas`：20×20 网格；`draw()` 中依次绘制背景网格、4 个苹果（`apple.svg` 图片 + 数字）、蛇（`snake-head.svg` 画头，圆角块画身）。
+- `#snake-canvas`：网格密度与字号以 `docs/design-snake-ui.md` 定稿为准（10×10，苹果数字桌面 ≥32px / 手机 ≥28px）；`draw()` 中依次绘制背景网格、4 个苹果（`apple.svg` 图片 + 数字）、蛇（`snake-head.svg` 画头，圆角块画身）。
 - `#question-text`：当前题目字符串；`#question-kind`：题型中文标签；`#round`：`第 n / 10 题`。
 - `#score` / `#best` / `#length`：得分、最高分、蛇长；`#length` 实时反映缩节/变长。
 - `#hint-panel`：`#hint-text`（💡 + 题库 hint）与 `#visual-panel`（dots / tenFrame 可视化），默认 `hidden`。

@@ -1,6 +1,7 @@
 /* ============================================================
  * 算术贪吃蛇 · 专属样式（仅作用于 body.kids）
  * 共享亮色主题见 kids-math.css；本文件只写本游戏独有规则。
+ * 规范：docs/design-snake-ui.md（网格 10×10、徽章数字、字号与触控尺寸）。
  * ============================================================ */
 
 /* ---- 题目条 ---- */
@@ -21,7 +22,7 @@ body.kids #question-kind {
   flex: 0 0 auto;
   padding: 4px 12px;
   background: #6FC3E8;
-  color: #FFFFFF;
+  color: #1F4E66;
   border-radius: 999px;
   font-size: 14px;
   font-weight: 700;
@@ -33,7 +34,7 @@ body.kids #question-text {
   min-width: 120px;
   text-align: center;
   color: #4A3728;
-  font-size: clamp(24px, 5vw, 30px);
+  font-size: clamp(32px, 6vw, 34px);
   font-weight: 800;
   letter-spacing: 0.02em;
   font-variant-numeric: tabular-nums;
@@ -41,21 +42,46 @@ body.kids #question-text {
 
 body.kids #round {
   flex: 0 0 auto;
-  color: #8A7363;
+  color: #6B5340;
   font-size: 15px;
   font-weight: 600;
   white-space: nowrap;
+}
+
+/* ---- HUD 统计（覆盖 kids-math 字号/字重） ---- */
+body.kids .stat strong {
+  font-size: 32px;
+  font-weight: 800;
+}
+
+body.kids .stat span {
+  font-size: 14px;
 }
 
 /* ---- 棋盘画布（覆盖 site.css 深色底） ---- */
 body.kids #snake-canvas {
   width: min(100%, 520px);
   height: auto;
+  aspect-ratio: 1 / 1;
   background: #FFF8EC;
   border: 1.5px solid var(--line);
   border-radius: 16px;
   box-shadow: inset 0 0 0 1px rgba(74, 55, 40, 0.05);
   display: block;
+  touch-action: none;
+}
+
+/* ---- 首题示范引导 ---- */
+body.kids #guide {
+  margin: 0 0 12px;
+  padding: 10px 14px;
+  background: #EAF6FC;
+  border: 1.5px solid rgba(111, 195, 232, 0.45);
+  border-radius: 16px;
+  color: #1F4E66;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.55;
 }
 
 /* ---- 通关奖杯 ---- */
@@ -66,7 +92,49 @@ body.kids .trophy-img {
   margin: 0 auto 8px;
 }
 
-/* ---- 答错提示面板 ---- */
+/* ---- 方向方向盘（≥64px 触控目标，覆盖 kids-math 48px） ---- */
+body.kids .dpad {
+  width: min(210px, 100%);
+  gap: 8px;
+}
+
+body.kids .dpad button {
+  width: 64px;
+  height: 64px;
+  min-width: 64px;
+  min-height: 64px;
+  border-radius: 16px;
+  font-size: 20px;
+  font-weight: 700;
+  transition: transform 80ms ease, background-color 80ms ease;
+}
+
+body.kids .dpad button:active {
+  background: #FFF3D6;
+  transform: scale(0.94);
+}
+
+/* ---- 工具栏按钮（桌面 ≥48px，手机 ≥56px） ---- */
+body.kids .toolbar .btn {
+  min-height: 48px;
+  padding: 12px 20px;
+  border-radius: 16px;
+  font-size: 15px;
+  font-weight: 700;
+  transition: transform 80ms ease, background-color 80ms ease;
+}
+
+body.kids .toolbar .btn:active {
+  background: #FFF3D6;
+  transform: scale(0.97);
+}
+
+/* ---- 操作说明与答错引导 ---- */
+body.kids .hint {
+  color: #6B5340;
+  font-size: 15px;
+}
+
 body.kids #hint-panel {
   margin-top: 14px;
   padding: 12px 16px;
@@ -136,7 +204,7 @@ body.kids .kids-toast.toast-warn {
   background: #FF8A80;
 }
 
-/* ---- 响应式 ---- */
+/* ---- 响应式（手机竖屏 390 宽） ---- */
 @media (max-width: 720px) {
   body.kids .question-bar {
     flex-direction: column;
@@ -146,6 +214,40 @@ body.kids .kids-toast.toast-warn {
 
   body.kids #question-text {
     flex: 1 1 auto;
+    font-size: clamp(28px, 7vw, 32px);
+  }
+
+  body.kids #question-kind {
+    font-size: 14px;
+  }
+
+  body.kids #round {
+    font-size: 15px;
+  }
+
+  body.kids .stat strong {
+    font-size: 28px;
+  }
+
+  body.kids .stat span {
+    font-size: 13px;
+  }
+
+  body.kids .hint {
+    font-size: 14px;
+  }
+
+  body.kids #guide {
+    font-size: 14px;
+  }
+
+  body.kids #hint-text {
+    font-size: 15px;
+  }
+
+  body.kids .toolbar .btn {
+    min-height: 56px;
+    font-size: 14px;
   }
 
   body.kids #hint-panel {

@@ -12,7 +12,7 @@ body.kids {
   --bg-card: #FFFFFF;
   --line: rgba(74, 55, 40, 0.14);
   --text: #4A3728;
-  --muted: #8A7363;
+  --muted: #6B5340;
   --accent: #FFA94D;
   --accent-2: #7BC96F;
   --ok: #7BC96F;
@@ -29,7 +29,7 @@ body.kids {
 }
 
 body.kids a {
-  color: #6FC3E8;
+  color: #256F92;
 }
 
 /* ---- 游戏外壳 ---- */
@@ -51,7 +51,7 @@ body.kids .back-link {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  color: #6FC3E8;
+  color: #256F92;
   font-weight: 600;
   text-decoration: none;
   padding: 8px 12px;
@@ -80,8 +80,9 @@ body.kids .lead,
 body.kids .game-header p {
   margin: 0;
   max-width: 40em;
-  color: #8A7363;
+  color: #6B5340;
   font-size: 16px;
+  font-weight: 500;
 }
 
 /* ---- 状态栏 HUD ---- */
@@ -103,8 +104,9 @@ body.kids .stat {
 
 body.kids .stat span {
   display: block;
-  color: #8A7363;
+  color: #6B5340;
   font-size: 14px;
+  font-weight: 500;
   margin-bottom: 2px;
 }
 
@@ -180,8 +182,9 @@ body.kids .btn-primary:focus-visible {
 /* ---- 提示语 ---- */
 body.kids .hint {
   margin: 14px 0 0;
-  color: #8A7363;
+  color: #6B5340;
   font-size: 15px;
+  font-weight: 500;
 }
 
 /* ---- 遮罩层 ---- */
@@ -212,8 +215,9 @@ body.kids .overlay h2 {
 
 body.kids .overlay p {
   margin: 0 0 16px;
-  color: #8A7363;
+  color: #6B5340;
   font-size: 17px;
+  font-weight: 500;
 }
 
 body.kids .overlay-actions {
@@ -293,7 +297,7 @@ body.kids .kids-toast {
   transform: translate(-50%, -16px);
   max-width: calc(100% - 32px);
   padding: 12px 22px;
-  background: #7BC96F;
+  background: #357C31;
   color: #FFFFFF;
   border-radius: 999px;
   font-size: 18px;

@@ -22,12 +22,12 @@
   // 方块 id
   const AIR = 0, GRASS = 1, DIRT = 2, STONE = 3, WOOD = 4, LEAVES = 5,
     PLANK = 6, SAND = 7, BRICK = 8, GOLD = 9, CHEST = 10, CHEST_OPEN = 11,
-    DOOR = 12, RAINBOW = 13;
+    DOOR = 12, RAINBOW = 13, TORCH = 14, SAPLING = 15;
 
   const BLOCK_NAMES = {
     [GRASS]: "草块", [DIRT]: "泥土", [STONE]: "石头", [WOOD]: "原木",
     [LEAVES]: "树叶", [PLANK]: "木板", [SAND]: "沙子", [BRICK]: "红砖",
-    [GOLD]: "金块", [RAINBOW]: "彩虹块",
+    [GOLD]: "金块", [RAINBOW]: "彩虹块", [TORCH]: "火把", [SAPLING]: "树苗",
   };
 
   // 图集瓦片索引（256x16 画布，16 格）
@@ -55,7 +55,11 @@
   };
 
   // 热栏展示顺序
-  const HOTBAR_ORDER = [PLANK, DIRT, STONE, SAND, BRICK, GOLD, LEAVES, WOOD, GRASS, RAINBOW];
+  const HOTBAR_ORDER = [TORCH, PLANK, DIRT, STONE, SAND, BRICK, GOLD, LEAVES, SAPLING, WOOD, GRASS, RAINBOW];
+
+  // 树苗与成树合计上限；基础生长时长（秒）
+  const SAPLING_MAX = 8;
+  const GROW_TIME = 90;
 
   // ---------- DOM ----------
   const $ = (id) => document.getElementById(id);
@@ -79,6 +83,13 @@
 
   const isTouch = window.matchMedia("(pointer: coarse)").matches ||
     (window.matchMedia("(hover: none)").matches && "ontouchstart" in window);
+
+  // 天气参数（氛围层，不存档；随机量用 Math.random，不消耗固定种子 rng）
+  const RAIN_MAX = isTouch ? 180 : 300;
+  const SNOW_MAX = isTouch ? 100 : 150;
+  const WEATHER_MIN = 45;
+  const WEATHER_MAX = 75;
+  const WEATHER_TRANSITION = 5;
 
   // ---------- 渲染器 ----------
   let renderer;
@@ -111,6 +122,8 @@
   let dayTime = 0;                        // 相位 p ∈ [0,1)，进入世界从白天起始，不存档
   let dayFactor = 1;                      // 白天生物系数 0..1
   let nightFactor = 0;                     // 夜行生物系数 0..1
+  let baseFogNear = 35;                    // 昼夜基准雾距（天气在其上叠加）
+  let baseFogFar = 95;
 
   // 关键帧：p 相位 / 天空雾色 / 雾近远 / 环境光色强度 / 主光色强度位置 / 星星透明度
   const SKY_KEYS = [
@@ -187,6 +200,8 @@
     scene.fog.color.copy(scene.background);
     scene.fog.near = THREE.MathUtils.lerp(a.fogNear, b.fogNear, u);
     scene.fog.far = THREE.MathUtils.lerp(a.fogFar, b.fogFar, u);
+    baseFogNear = scene.fog.near;
+    baseFogFar = scene.fog.far;
     ambient.color.lerpColors(a.ambC, b.ambC, u);
     ambient.intensity = THREE.MathUtils.lerp(a.ambI, b.ambI, u);
     sun.color.lerpColors(a.sunC, b.sunC, u);
@@ -506,6 +521,206 @@
     cloud.position.set(rng() * W, 24 + rng() * 3, rng() * W);
     scene.add(cloud);
     clouds.push(cloud);
+  }
+
+  // ---------- 天气系统（氛围层：叠加在昼夜插值之后，不存档、不写 blocks、不新增光源） ----------
+  const WEATHERS = {
+    clear:  { overlay: null, fogNear: null, fogFar: null, light: 1.00, cloud: 0xFFFFFF, cloudScale: 1.00 },
+    cloudy: { overlay: 0xC9D2D8, fogNear: 28, fogFar: 80, light: 0.95, cloud: 0xD9DCE2, cloudScale: 1.30 },
+    rain:   { overlay: 0x5E7186, fogNear: 24, fogFar: 70, light: 0.80, cloud: 0x8A98A8, cloudScale: 1.30 },
+    snow:   { overlay: 0xDDE3E8, fogNear: 28, fogFar: 85, light: 0.90, cloud: 0xE2E6EA, cloudScale: 1.30 },
+  };
+  Object.values(WEATHERS).forEach((wd) => {
+    if (wd.overlay != null) wd.overlayC = new THREE.Color(wd.overlay);
+  });
+  const WEATHER_TOAST = {
+    clear: "雨停啦，天气又明亮起来。",
+    cloudy: "天上飘来好多云朵～",
+    rain: "下雨啦，听听雨点落下来的声音。",
+    snow: "下雪咯，一片片雪花慢慢飘下来。",
+  };
+
+  let weatherCurrent = "clear";
+  let weatherNext = null;
+  let weatherTransition = 0;            // 0=稳态，1=过渡完成
+  let weatherTimer = WEATHER_MIN + Math.random() * (WEATHER_MAX - WEATHER_MIN);
+  let wRain = 0;
+  let wSnow = 0;
+  const _wcol = new THREE.Color();
+
+  function cloudOpacityFor(id) {
+    if (id === "clear") return 0.85 - nightFactor * 0.4;
+    if (id === "cloudy") return 0.95 - nightFactor * 0.35;
+    if (id === "rain") return 0.95;
+    return 0.90;
+  }
+
+  function pickWeather() {
+    const night = nightFactor > 0.5;
+    const table = night
+      ? [["clear", 50], ["cloudy", 28], ["rain", 14], ["snow", 8]]
+      : [["clear", 40], ["cloudy", 30], ["rain", 18], ["snow", 12]];
+    const total = table.reduce((s, r) => s + r[1], 0);
+    let roll = Math.random() * total;
+    let pick = "clear";
+    for (const [id, w] of table) { roll -= w; if (roll <= 0) { pick = id; break; } }
+    if (!night && pick === "snow") pick = "cloudy";   // 白天不降雪
+    return pick;
+  }
+
+  // 雨：单组持久 Points，预分配数组原地更新
+  const rainPos = new Float32Array(RAIN_MAX * 3);
+  const rainVel = new Float32Array(RAIN_MAX);
+  // 雪：单组持久 Points，预分配数组原地更新
+  const snowPos = new Float32Array(SNOW_MAX * 3);
+  const snowVel = new Float32Array(SNOW_MAX);
+  const snowPhase = new Float32Array(SNOW_MAX);
+  function rainGround(x, z) { return surfaceY(Math.floor(x), Math.floor(z)); }
+  // 锚点在 player 声明前初始化，运行时由 updateRain/Snow 同步玩家位置，避免初始化期 TDZ
+  let wx = 0, wz = 0;
+  function resetRain(i) {
+    const px = wx + (Math.random() * 2 - 1) * 14;
+    const pz = wz + (Math.random() * 2 - 1) * 14;
+    rainPos[i * 3] = px;
+    rainPos[i * 3 + 1] = rainGround(px, pz) + 12;
+    rainPos[i * 3 + 2] = pz;
+  }
+  function resetSnow(i) {
+    const px = wx + (Math.random() * 2 - 1) * 14;
+    const pz = wz + (Math.random() * 2 - 1) * 14;
+    snowPos[i * 3] = px;
+    snowPos[i * 3 + 1] = rainGround(px, pz) + 12;
+    snowPos[i * 3 + 2] = pz;
+  }
+  for (let i = 0; i < RAIN_MAX; i += 1) {
+    rainVel[i] = 12 + Math.random() * 4;
+    resetRain(i);
+  }
+  for (let i = 0; i < SNOW_MAX; i += 1) {
+    snowVel[i] = 1.5 + Math.random();
+    snowPhase[i] = Math.random() * Math.PI * 2;
+    resetSnow(i);
+  }
+  const rainGeo = new THREE.BufferGeometry();
+  rainGeo.setAttribute("position", new THREE.BufferAttribute(rainPos, 3));
+  const rainMat = new THREE.PointsMaterial({
+    color: 0xBFD9E8, size: 0.09, sizeAttenuation: true,
+    transparent: true, opacity: 0, depthWrite: false,
+  });
+  const rainPoints = new THREE.Points(rainGeo, rainMat);
+  rainPoints.visible = false;
+  scene.add(rainPoints);
+  const snowGeo = new THREE.BufferGeometry();
+  snowGeo.setAttribute("position", new THREE.BufferAttribute(snowPos, 3));
+  const snowMat = new THREE.PointsMaterial({
+    color: 0xFFFFFF, size: 0.16, sizeAttenuation: true,
+    transparent: true, opacity: 0, depthWrite: false,
+  });
+  const snowPoints = new THREE.Points(snowGeo, snowMat);
+  snowPoints.visible = false;
+  scene.add(snowPoints);
+
+  function updateRain(dt, t) {
+    rainPoints.visible = wRain > 0.03;
+    if (!rainPoints.visible) { rainMat.opacity = 0; return; }
+    wx = player.pos.x; wz = player.pos.z;
+    const active = Math.round(RAIN_MAX * wRain);
+    rainMat.opacity = 0.70 * wRain;
+    for (let i = 0; i < RAIN_MAX; i += 1) {
+      if (i >= active) { rainPos[i * 3 + 1] = -999; continue; }
+      rainPos[i * 3 + 1] -= rainVel[i] * dt;
+      rainPos[i * 3] += 0.6 * dt;
+      rainPos[i * 3 + 2] += 0.3 * dt;
+      const g = rainGround(rainPos[i * 3], rainPos[i * 3 + 2]);
+      if (rainPos[i * 3 + 1] < g ||
+        Math.abs(rainPos[i * 3] - player.pos.x) > 15 ||
+        Math.abs(rainPos[i * 3 + 2] - player.pos.z) > 15) resetRain(i);
+    }
+    rainGeo.attributes.position.needsUpdate = true;
+  }
+
+  function updateSnow(dt, t) {
+    snowPoints.visible = wSnow > 0.03;
+    if (!snowPoints.visible) { snowMat.opacity = 0; return; }
+    wx = player.pos.x; wz = player.pos.z;
+    const active = Math.round(SNOW_MAX * wSnow);
+    snowMat.opacity = 0.90 * wSnow;
+    for (let i = 0; i < SNOW_MAX; i += 1) {
+      if (i >= active) { snowPos[i * 3 + 1] = -999; continue; }
+      snowPos[i * 3 + 1] -= snowVel[i] * dt;
+      snowPos[i * 3] += Math.sin(t * 1.5 + snowPhase[i]) * 0.4 * dt;
+      const g = rainGround(snowPos[i * 3], snowPos[i * 3 + 2]);
+      if (snowPos[i * 3 + 1] < g ||
+        Math.abs(snowPos[i * 3] - player.pos.x) > 15 ||
+        Math.abs(snowPos[i * 3 + 2] - player.pos.z) > 15) resetSnow(i);
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+  }
+
+  function updateWeather(dt, t) {
+    // 时钟：稳态到期 → 5 秒过渡到下一天气
+    if (weatherNext === null) {
+      weatherTimer -= dt;
+      if (weatherTimer <= 0) {
+        weatherNext = pickWeather();
+        weatherTransition = 0;
+        const night = nightFactor > 0.5;
+        if (!quizOpen && !(night && (weatherNext === "rain" || weatherNext === "snow"))) {
+          toast(WEATHER_TOAST[weatherNext]);
+        }
+      }
+    } else {
+      weatherTransition += dt / WEATHER_TRANSITION;
+      if (weatherTransition >= 1) {
+        weatherCurrent = weatherNext;
+        weatherNext = null;
+        weatherTransition = 0;
+        weatherTimer = WEATHER_MIN + Math.random() * (WEATHER_MAX - WEATHER_MIN);
+      }
+    }
+
+    const wt = weatherNext === null ? 0 : weatherTransition;
+    const weights = { clear: 0, cloudy: 0, rain: 0, snow: 0 };
+    weights[weatherCurrent] += 1 - wt;
+    if (weatherNext !== null) weights[weatherNext] += wt;
+
+    // 按权重混合天气视觉参数（天空 overlay / 雾距 / 光照系数 / 云）
+    let wSum = 0;
+    let oR = 0, oG = 0, oB = 0, fogNear = 0, fogFar = 0, light = 0;
+    let cR = 0, cG = 0, cB = 0, cOp = 0, cScale = 0;
+    for (const id of Object.keys(weights)) {
+      const w = weights[id];
+      if (w <= 0) continue;
+      const wd = WEATHERS[id];
+      wSum += w;
+      if (wd.overlayC) { oR += wd.overlayC.r * w; oG += wd.overlayC.g * w; oB += wd.overlayC.b * w; }
+      fogNear += (wd.fogNear ?? baseFogNear) * w;
+      fogFar += (wd.fogFar ?? baseFogFar) * w;
+      light += wd.light * w;
+      cR += ((wd.cloud >> 16) & 255) / 255 * w;
+      cG += ((wd.cloud >> 8) & 255) / 255 * w;
+      cB += (wd.cloud & 255) / 255 * w;
+      cOp += cloudOpacityFor(id) * w;
+      cScale += wd.cloudScale * w;
+    }
+    // 天空：非晴天部分向 overlay 色插值；晴天完全沿用昼夜基准
+    if (weights.clear < 1) {
+      _wcol.setRGB(oR / wSum, oG / wSum, oB / wSum);
+      scene.background.lerpColors(scene.background, _wcol, 1 - weights.clear);
+    }
+    scene.fog.color.copy(scene.background);
+    scene.fog.near = fogNear / wSum;
+    scene.fog.far = fogFar / wSum;
+    ambient.intensity *= light / wSum;
+    sun.intensity *= light / wSum;
+    cloudMat.color.setRGB(cR / wSum, cG / wSum, cB / wSum);
+    cloudMat.opacity = cOp / wSum;
+    clouds.forEach((c) => c.scale.set(cScale / wSum, cScale / wSum, cScale / wSum));
+
+    wRain = weights.rain;
+    wSnow = weights.snow;
+    updateRain(dt, t);
+    updateSnow(dt, t);
   }
 
   // ---------- 生物：独立图集 + 对象池（不写入体素数组，不触发网格重建） ----------
@@ -1024,9 +1239,14 @@
   // ---------- 背包与热栏 ----------
   let inventory = { [PLANK]: 20 };
   let selectedId = PLANK;
+  let saplingIntroShown = false;   // 首次获得树苗的引导提示，每局一次
 
   function addItem(id, n) {
     inventory[id] = (inventory[id] || 0) + n;
+    if (id === SAPLING && !saplingIntroShown) {
+      saplingIntroShown = true;
+      toast("选中树苗，对着草地按放置就能种下");
+    }
     renderHotbar();
     saveGame();
   }
@@ -1044,8 +1264,14 @@
       thumb.width = 32; thumb.height = 32;
       const tctx = thumb.getContext("2d");
       tctx.imageSmoothingEnabled = false;
-      const tile = FACES_OF[id].side;
-      tctx.drawImage(atlasCanvas, tile * 16, 0, 16, 16, 0, 0, 32, 32);
+      if (id === TORCH) {
+        tctx.drawImage(torchIconCanvas, 0, 0, 32, 32);
+      } else if (id === SAPLING) {
+        tctx.drawImage(saplingIconCanvas, 0, 0, 32, 32);
+      } else {
+        const tile = FACES_OF[id].side;
+        tctx.drawImage(atlasCanvas, tile * 16, 0, 16, 16, 0, 0, 32, 32);
+      }
       slot.appendChild(thumb);
       const count = document.createElement("span");
       count.className = "count";
@@ -1067,11 +1293,42 @@
   // ---------- 挖掘 / 放置 / 互动 ----------
   function tryBreak() {
     const hit = raycastVoxel(REACH);
+    const voxelDist = hit
+      ? Math.hypot(hit.x + 0.5 - camera.position.x, hit.y + 0.5 - camera.position.y, hit.z + 0.5 - camera.position.z)
+      : Infinity;
+    // 火把优先：比方块命中点更近时回收火把
+    const th = torchRayHit(REACH);
+    if (th && th.dist < voxelDist) {
+      const t = torches[th.index];
+      removeTorch(th.index);
+      addItem(TORCH, 1);
+      burst(new THREE.Vector3(t.x + 0.5, t.y + 0.6, t.z + 0.5), 0xf0a35e, 12, 3);
+      return;
+    }
+    // 树苗优先：近距回收未成熟树苗并返还
+    const sh = saplingRayHit(REACH);
+    if (sh && sh.dist < voxelDist) {
+      const sp = saplings[sh.index];
+      removeSapling(sh.index);
+      addItem(SAPLING, 1);
+      burst(new THREE.Vector3(sp.x + 0.5, sp.y + 0.5, sp.z + 0.5), 0x7ecc5c, 12, 3);
+      return;
+    }
     if (!hit) return;
     if (hit.id === CHEST || hit.id === CHEST_OPEN) { toast("宝箱要用答题打开，靠近后按互动"); return; }
     if (hit.id === DOOR) { toast("城堡大门要答完 5 个宝箱才会打开"); return; }
     setBlock(hit.x, hit.y, hit.z, AIR);
-    addItem(hit.id === GRASS ? DIRT : hit.id, 1);
+    // 挖掉成树树干（同一 x/z 列、树干高度区间内）：先剔除记录，再发奖励并存档
+    const ti = trees.findIndex((tr) => tr.x === hit.x && tr.z === hit.z &&
+      hit.y >= tr.y && hit.y <= tr.y + 4);
+    if (ti >= 0) trees.splice(ti, 1);
+    if (hit.id === LEAVES) {
+      // 25% 概率掉树苗，其余掉树叶
+      if (Math.random() < 0.25) addItem(SAPLING, 1);
+      else addItem(LEAVES, 1);
+    } else {
+      addItem(hit.id === GRASS ? DIRT : hit.id, 1);
+    }
     burst(new THREE.Vector3(hit.x + 0.5, hit.y + 0.5, hit.z + 0.5), 0xdddddd, 14, 3);
     rebuildMesh();
   }
@@ -1082,6 +1339,41 @@
     if (!hit) return;
     const x = hit.x + hit.nx, y = hit.y + hit.ny, z = hit.z + hit.nz;
     if (!inBounds(x, y, z) || blockAt(x, y, z) !== AIR) return;
+    // 火把：插在地面上的照明实体，不占方块格
+    if (selectedId === TORCH) {
+      if (!isSolid(x, y - 1, z)) { toast("火把要插在地面上"); return; }
+      if (addTorch(x, y, z)) {
+        inventory[TORCH] -= 1;
+        if (inventory[TORCH] <= 0) delete inventory[TORCH];
+        renderHotbar();
+        saveGame();
+      }
+      return;
+    }
+    // 树苗：非体素实体，只能种在草地/泥土顶面、上方留空
+    if (selectedId === SAPLING) {
+      if (saplings.length + trees.length >= SAPLING_MAX) {
+        toast("树苗和大树最多留 8 棵，先挖掉几棵吧");
+        return;
+      }
+      const below = blockAt(x, y - 1, z);
+      if (below !== GRASS && below !== DIRT) { toast("树苗要种在草地或泥土上"); return; }
+      if (torches.some((tc) => tc.x === x && tc.y === y && tc.z === z)) return;
+      if (saplings.some((sp) => sp.x === x && sp.y === y && sp.z === z)) return;
+      const p = player.pos;
+      const overlap = x + 1 > p.x - HALF && x < p.x + HALF &&
+        z + 1 > p.z - HALF && z < p.z + HALF &&
+        y + 1 > p.y && y < p.y + PH;
+      if (overlap) return;
+      addSapling(x, y, z, 0);
+      inventory[SAPLING] -= 1;
+      if (inventory[SAPLING] <= 0) delete inventory[SAPLING];
+      renderHotbar();
+      saveGame();
+      burst(new THREE.Vector3(x + 0.5, y + 0.5, z + 0.5), 0x7ecc5c, 10, 2.5);
+      toast("小树苗种下啦，等它慢慢长大～");
+      return;
+    }
     // 不能放进自己身体里
     const p = player.pos;
     const overlap = x + 1 > p.x - HALF && x < p.x + HALF &&
@@ -1112,6 +1404,94 @@
   };
   let activeChest = null;
   let activeQuestion = null;
+  let rewardPhase = false;
+  let rewardOptions = [];
+  const quizRewards = $("quiz-rewards");
+  const rewardChoices = $("reward-choices");
+
+  // 奖励池：火把权重最高，答对题大概率能选到火把
+  const REWARD_POOL = [
+    { id: TORCH, n: 2, w: 3 },
+    { id: PLANK, n: 6, w: 2 },
+    { id: BRICK, n: 6, w: 2 },
+    { id: SAND, n: 6, w: 1 },
+    { id: GOLD, n: 2, w: 1 },
+    { id: LEAVES, n: 6, w: 1 },
+    { id: RAINBOW, n: 1, w: 1 },
+    { id: SAPLING, n: 2, w: 1 },
+  ];
+
+  function rollRewards(chest) {
+    const opts = [];
+    if (chest) opts.push({ id: chest.reward.id, n: chest.reward.n });
+    const pool = REWARD_POOL.slice();
+    while (opts.length < 3 && pool.length) {
+      const total = pool.reduce((s, r) => s + r.w, 0);
+      let roll = Math.random() * total;
+      let pickIdx = 0;
+      for (let i = 0; i < pool.length; i += 1) {
+        roll -= pool[i].w;
+        if (roll <= 0) { pickIdx = i; break; }
+      }
+      const picked = pool.splice(pickIdx, 1)[0];
+      if (!opts.some((o) => o.id === picked.id)) opts.push({ id: picked.id, n: picked.n });
+    }
+    return opts.sort(() => Math.random() - 0.5);
+  }
+
+  function showRewards() {
+    rewardPhase = true;
+    rewardOptions = rollRewards(activeChest && !activeChest.solved ? activeChest : null);
+    quizClose.hidden = true;
+    quizRewards.hidden = false;
+    rewardChoices.innerHTML = "";
+    rewardOptions.forEach((r, i) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "reward";
+      btn.dataset.id = String(r.id);
+      const icon = document.createElement("canvas");
+      icon.width = 32; icon.height = 32;
+      const ic = icon.getContext("2d");
+      ic.imageSmoothingEnabled = false;
+      if (r.id === TORCH) ic.drawImage(torchIconCanvas, 0, 0, 32, 32);
+      else if (r.id === SAPLING) ic.drawImage(saplingIconCanvas, 0, 0, 32, 32);
+      else ic.drawImage(atlasCanvas, FACES_OF[r.id].side * 16, 0, 16, 16, 0, 0, 32, 32);
+      btn.appendChild(icon);
+      const label = document.createElement("span");
+      label.textContent = (BLOCK_NAMES[r.id] || "方块") + " ×" + r.n;
+      btn.appendChild(label);
+      const key = document.createElement("span");
+      key.className = "rkey";
+      key.textContent = String(i + 1);
+      btn.appendChild(key);
+      btn.addEventListener("click", () => pickReward(i));
+      rewardChoices.appendChild(btn);
+    });
+  }
+
+  function pickReward(i) {
+    if (!rewardPhase) return;
+    const r = rewardOptions[i];
+    if (!r) return;
+    const chest = activeChest;
+    const firstTime = chest && !chest.solved;
+    rewardPhase = false;
+    closeQuiz();
+    addItem(r.id, r.n);
+    toast("+" + r.n + " " + (BLOCK_NAMES[r.id] || "方块") + "！");
+    if (firstTime) {
+      chest.solved = true;
+      setBlock(chest.x, chest.y, chest.z, AIR);
+      rebuildMesh();
+      burst(new THREE.Vector3(chest.x + 0.5, chest.y + 1.2, chest.z + 0.5), 0xf2c14e, 46, 6);
+      updateProgress();
+      if (CHESTS.every((c) => c.solved)) openTower();
+    } else {
+      burst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0x8fd18a, 24, 5);
+    }
+    saveGame();
+  }
 
   function openQuiz(chest) {
     activeChest = chest || null;
@@ -1141,30 +1521,12 @@
   }
 
   function answer(btn, i) {
-    if (!activeQuestion) return;
+    if (!activeQuestion || rewardPhase) return;
     if (i === activeQuestion.answer) {
       btn.classList.add("correct");
       quizFeedback.textContent = "答对啦！🎉";
-      const chest = activeChest;
-      const firstTime = chest && !chest.solved;
-      window.setTimeout(() => {
-        closeQuiz();
-        if (firstTime) {
-          chest.solved = true;
-          setBlock(chest.x, chest.y, chest.z, AIR);
-          rebuildMesh();
-          addItem(chest.reward.id, chest.reward.n);
-          toast("+" + chest.reward.n + " " + (BLOCK_NAMES[chest.reward.id] || "方块") + "！");
-          burst(new THREE.Vector3(chest.x + 0.5, chest.y + 1.2, chest.z + 0.5), 0xf2c14e, 46, 6);
-          updateProgress();
-          if (CHESTS.every((c) => c.solved)) openTower();
-        } else {
-          addItem(PLANK, 3);
-          toast("练习成功 +3 木板！");
-          burst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0x8fd18a, 24, 5);
-        }
-        saveGame();
-      }, 750);
+      Array.from(quizChoices.children).forEach((b) => { b.disabled = true; });
+      window.setTimeout(showRewards, 600);
     } else {
       btn.classList.add("wrong");
       btn.disabled = true;
@@ -1178,11 +1540,15 @@
   function closeQuiz() {
     quizEl.classList.remove("is-visible");
     quizOpen = false;
+    rewardPhase = false;
+    rewardOptions = [];
+    quizRewards.hidden = true;
+    quizClose.hidden = false;
     activeChest = null;
     activeQuestion = null;
     if (!isTouch && started) resumeHint.classList.add("is-visible");
   }
-  quizClose.addEventListener("click", closeQuiz);
+  quizClose.addEventListener("click", () => { if (!rewardPhase) closeQuiz(); });
 
   // 提示可视化：圆点 / 十格盘 / 钟面
   function drawVisual(q) {
@@ -1353,6 +1719,261 @@
   }
 
   // ---------- 存档 ----------
+  // ---------- 火把（非体素实体：照明 + 装饰，不进方块数组、不触发网格重建） ----------
+  const TORCH_MAX = 10;
+  const torches = [];
+
+  const torchIconCanvas = document.createElement("canvas");
+  torchIconCanvas.width = 32; torchIconCanvas.height = 32;
+  (() => {
+    const c = torchIconCanvas.getContext("2d");
+    c.fillStyle = "#7a5230"; c.fillRect(14, 12, 4, 18);
+    c.fillStyle = "#f0a35e"; c.fillRect(11, 4, 10, 10);
+    c.fillStyle = "#f2d14e"; c.fillRect(13, 6, 6, 7);
+    c.fillStyle = "#fff3c4"; c.fillRect(15, 8, 2, 3);
+  })();
+
+  const flameCanvas = document.createElement("canvas");
+  flameCanvas.width = 16; flameCanvas.height = 16;
+  (() => {
+    const c = flameCanvas.getContext("2d");
+    c.fillStyle = "#f0a35e"; c.fillRect(4, 3, 8, 11);
+    c.fillStyle = "#f2d14e"; c.fillRect(6, 5, 4, 8);
+    c.fillStyle = "#fff3c4"; c.fillRect(7, 8, 2, 4);
+  })();
+
+  const glowCanvas = document.createElement("canvas");
+  glowCanvas.width = 32; glowCanvas.height = 32;
+  (() => {
+    const c = glowCanvas.getContext("2d");
+    const rings = [[15, "rgba(255,190,90,0.10)"], [11, "rgba(255,190,90,0.14)"], [7, "rgba(255,200,110,0.20)"], [4, "rgba(255,220,140,0.28)"]];
+    rings.forEach(([r, color]) => {
+      c.beginPath();
+      c.arc(16, 16, r, 0, Math.PI * 2);
+      c.fillStyle = color;
+      c.fill();
+    });
+  })();
+
+  const flameTex = new THREE.CanvasTexture(flameCanvas);
+  flameTex.magFilter = THREE.NearestFilter;
+  flameTex.minFilter = THREE.NearestFilter;
+  flameTex.generateMipmaps = false;
+  const glowTex = new THREE.CanvasTexture(glowCanvas);
+  const stickGeo = new THREE.BoxGeometry(0.12, 0.55, 0.12);
+  const stickMat = new THREE.MeshLambertMaterial({ color: 0x7a5230 });
+  const flameGeo = new THREE.PlaneGeometry(0.34, 0.4);
+  const flameMat = new THREE.MeshBasicMaterial({ map: flameTex, transparent: true, depthWrite: false });
+  const glowGeo = new THREE.PlaneGeometry(1.7, 1.7);
+  const glowMat = new THREE.MeshBasicMaterial({ map: glowTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.55 });
+
+  function addTorch(x, y, z) {
+    if (torches.length >= TORCH_MAX) { toast("火把最多插 " + TORCH_MAX + " 支，先挖掉几支"); return false; }
+    if (torches.some((t) => t.x === x && t.y === y && t.z === z)) return false;
+    const group = new THREE.Group();
+    const stick = new THREE.Mesh(stickGeo, stickMat);
+    stick.position.set(0, 0.28, 0);
+    const flame = new THREE.Mesh(flameGeo, flameMat);
+    flame.position.set(0, 0.68, 0);
+    const glow = new THREE.Mesh(glowGeo, glowMat);
+    glow.position.set(0, 0.68, 0);
+    const light = new THREE.PointLight(0xffa050, 1.0, 9, 2);
+    light.position.set(0, 0.8, 0);
+    group.add(stick); group.add(flame); group.add(glow); group.add(light);
+    group.position.set(x + 0.5, y, z + 0.5);
+    scene.add(group);
+    torches.push({ x, y, z, group, flame, glow, light, phase: Math.random() * 6.28 });
+    return true;
+  }
+
+  function removeTorch(index) {
+    const t = torches[index];
+    if (!t) return;
+    scene.remove(t.group);
+    torches.splice(index, 1);
+  }
+
+  // 射线与火把的碰撞（球体近似），用于挖掘回收
+  function torchRayHit(maxDist) {
+    camera.getWorldDirection(rayDir);
+    const o = camera.position;
+    let best = null;
+    for (let i = 0; i < torches.length; i += 1) {
+      const t = torches[i];
+      const cx = t.x + 0.5, cy = t.y + 0.5, cz = t.z + 0.5;
+      const dx = cx - o.x, dy = cy - o.y, dz = cz - o.z;
+      const along = dx * rayDir.x + dy * rayDir.y + dz * rayDir.z;
+      if (along < 0 || along > maxDist) continue;
+      const px = o.x + rayDir.x * along - cx;
+      const py = o.y + rayDir.y * along - cy;
+      const pz = o.z + rayDir.z * along - cz;
+      if (px * px + py * py + pz * pz < 0.45 * 0.45 && (!best || along < best.dist)) {
+        best = { index: i, dist: along };
+      }
+    }
+    return best;
+  }
+
+  function updateTorches(t) {
+    for (const tc of torches) {
+      tc.light.intensity = 0.85 + Math.sin(t * 9 + tc.phase) * 0.12 + Math.sin(t * 23 + tc.phase * 2) * 0.05;
+      tc.flame.quaternion.copy(camera.quaternion);
+      tc.glow.quaternion.copy(camera.quaternion);
+      const s = 0.9 + Math.sin(t * 11 + tc.phase) * 0.1;
+      tc.flame.scale.set(s, s, 1);
+    }
+  }
+
+  // ---------- 树苗（非体素实体：交叉面片，不进方块数组、不挂光源、不触发网格重建） ----------
+  const saplingCanvas = document.createElement("canvas");
+  saplingCanvas.width = 16; saplingCanvas.height = 16;
+  (() => {
+    const c = saplingCanvas.getContext("2d");
+    const PAL = { S: "#7a5230", s: "#6b4527", L: "#7ecc5c", l: "#6fbf4e", d: "#63b043", H: "#8ad468" };
+    const GRID = [
+      "................",
+      "................",
+      ".......H........",
+      "......HLLH......",
+      "......LllL......",
+      "..LLL..sS...LLL.",
+      ".LlllL.sS.LlllL.",
+      ".LlllL.Ss.LlllL.",
+      "..Lll..sS..llL..",
+      ".......sS.......",
+      ".......sS.......",
+      ".......sS.......",
+      ".......sS.......",
+      ".......sS.......",
+      ".......sS.......",
+      "................",
+    ];
+    GRID.forEach((row, y) => {
+      for (let x = 0; x < 16; x += 1) {
+        const ch = row[x];
+        if (ch === ".") continue;
+        c.fillStyle = PAL[ch];
+        c.fillRect(x, y, 1, 1);
+      }
+    });
+  })();
+  const saplingTex = new THREE.CanvasTexture(saplingCanvas);
+  saplingTex.magFilter = THREE.NearestFilter;
+  saplingTex.minFilter = THREE.NearestFilter;
+  saplingTex.generateMipmaps = false;
+
+  const saplingIconCanvas = document.createElement("canvas");
+  saplingIconCanvas.width = 32; saplingIconCanvas.height = 32;
+  (() => {
+    const c = saplingIconCanvas.getContext("2d");
+    // 茎干
+    c.fillStyle = "#7a5230"; c.fillRect(15, 14, 3, 16);
+    // 左叶
+    c.fillStyle = "#7ecc5c"; c.fillRect(5, 12, 8, 6);
+    c.fillStyle = "#6fbf4e"; c.fillRect(5, 15, 8, 3);
+    c.fillStyle = "#8ad468"; c.fillRect(6, 12, 3, 2);
+    // 右叶
+    c.fillStyle = "#7ecc5c"; c.fillRect(19, 10, 8, 6);
+    c.fillStyle = "#6fbf4e"; c.fillRect(19, 13, 8, 3);
+    c.fillStyle = "#8ad468"; c.fillRect(20, 10, 3, 2);
+    // 顶叶
+    c.fillStyle = "#8ad468"; c.fillRect(13, 4, 6, 6);
+    c.fillStyle = "#7ecc5c"; c.fillRect(13, 7, 6, 3);
+  })();
+
+  const saplingGeo = new THREE.PlaneGeometry(0.5, 0.6);
+  const saplingMat = new THREE.MeshLambertMaterial({
+    map: saplingTex, transparent: true, alphaTest: 0.5, side: THREE.DoubleSide,
+  });
+
+  const saplings = [];   // 未成熟树苗：{ x, y, z, group, age, phase }
+  const trees = [];      // 已成树：{ x, y, z } 树干底座坐标
+
+  function addSapling(x, y, z, age) {
+    const group = new THREE.Group();
+    const planeA = new THREE.Mesh(saplingGeo, saplingMat);
+    const planeB = new THREE.Mesh(saplingGeo, saplingMat);
+    planeB.rotation.y = Math.PI / 2;
+    planeA.position.y = 0.3;
+    planeB.position.y = 0.3;
+    group.add(planeA, planeB);
+    group.position.set(x + 0.5, y, z + 0.5);
+    scene.add(group);
+    saplings.push({ x, y, z, group, age: age || 0, phase: Math.random() * Math.PI * 2 });
+    return true;
+  }
+
+  function removeSapling(index) {
+    const sp = saplings[index];
+    if (!sp) return;
+    scene.remove(sp.group);
+    saplings.splice(index, 1);
+  }
+
+  // 成熟转体素树：树干 3–4 格，树冠 3×3 下层 + 去角上层 + 顶冠；只在 AIR 格铺叶，不超世界高度
+  function growTreeAt(x, y, z) {
+    const trunkH = 3 + (Math.random() < 0.5 ? 0 : 1);
+    for (let dy = 0; dy < trunkH; dy += 1) {
+      if (inBounds(x, y + dy, z)) setBlock(x, y + dy, z, WOOD);
+    }
+    const layer1 = y + trunkH;
+    for (let dx = -1; dx <= 1; dx += 1) {
+      for (let dz = -1; dz <= 1; dz += 1) {
+        if (blockAt(x + dx, layer1, z + dz) === AIR) setBlock(x + dx, layer1, z + dz, LEAVES);
+      }
+    }
+    const layer2 = layer1 + 1;
+    [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dz]) => {
+      if (blockAt(x + dx, layer2, z + dz) === AIR) setBlock(x + dx, layer2, z + dz, LEAVES);
+    });
+    const top = layer2 + 1;
+    if (blockAt(x, top, z) === AIR) setBlock(x, top, z, LEAVES);
+  }
+
+  function growSapling(index) {
+    const sp = saplings[index];
+    if (!sp) return;
+    growTreeAt(sp.x, sp.y, sp.z);
+    removeSapling(index);
+    trees.push({ x: sp.x, y: sp.y, z: sp.z });
+    rebuildMesh();
+    saveGame();
+  }
+
+  // 射线与树苗的碰撞（球体近似），用于挖掘回收
+  function saplingRayHit(maxDist) {
+    camera.getWorldDirection(rayDir);
+    const o = camera.position;
+    let best = null;
+    for (let i = 0; i < saplings.length; i += 1) {
+      const sp = saplings[i];
+      const cx = sp.x + 0.5, cy = sp.y + 0.3, cz = sp.z + 0.5;
+      const dx = cx - o.x, dy = cy - o.y, dz = cz - o.z;
+      const along = dx * rayDir.x + dy * rayDir.y + dz * rayDir.z;
+      if (along < 0 || along > maxDist) continue;
+      const px = o.x + rayDir.x * along - cx;
+      const py = o.y + rayDir.y * along - cy;
+      const pz = o.z + rayDir.z * along - cz;
+      if (px * px + py * py + pz * pz < 0.35 * 0.35 && (!best || along < best.dist)) {
+        best = { index: i, dist: along };
+      }
+    }
+    return best;
+  }
+
+  function updateSaplings(dt, t) {
+    for (let i = saplings.length - 1; i >= 0; i -= 1) {
+      const sp = saplings[i];
+      sp.age += dt;
+      if (sp.age >= GROW_TIME) { growSapling(i); continue; }
+      const k = Math.min(1, sp.age / GROW_TIME);
+      const scale = 1 + k * 0.25;   // 阶段 0 树苗 → 阶段 1 小灌木：1.0 → 1.25
+      sp.group.scale.set(scale, scale, scale);
+      sp.group.rotation.z = Math.sin(t * 7.5 + sp.phase) * 0.06;
+      sp.group.rotation.x = Math.cos(t * 5.2 + sp.phase) * 0.03;
+    }
+  }
+
   function saveGame() {
     try {
       localStorage.setItem(SAVE_KEY, JSON.stringify({
@@ -1362,6 +1983,9 @@
         pos: [player.pos.x, player.pos.y, player.pos.z],
         yaw: player.yaw,
         pitch: player.pitch,
+        torches: torches.map((t) => [t.x, t.y, t.z]),
+        saplings: saplings.map((s) => [s.x, s.y, s.z, +s.age.toFixed(2)]),
+        trees: trees.map((t) => [t.x, t.y, t.z]),
       }));
     } catch (err) { /* 隐私模式等场景忽略 */ }
   }
@@ -1383,6 +2007,32 @@
       doorOpen = true;
       setBlock(TOWER.doorX, TOWER.base, TOWER.doorZ, AIR);
       setBlock(TOWER.doorX, TOWER.base + 1, TOWER.doorZ, AIR);
+    }
+    if (Array.isArray(data.torches)) {
+      data.torches.forEach((p) => {
+        if (Array.isArray(p) && p.length === 3 && inBounds(p[0], p[1], p[2]) && blockAt(p[0], p[1], p[2]) === AIR) {
+          addTorch(p[0], p[1], p[2]);
+        }
+      });
+    }
+    // 成树重放：底座为空才在原位重建体素树（树形不持久化，只记底座）
+    if (Array.isArray(data.trees)) {
+      data.trees.forEach((p) => {
+        if (Array.isArray(p) && p.length === 3 && inBounds(p[0], p[1], p[2]) &&
+            blockAt(p[0], p[1], p[2]) === AIR) {
+          growTreeAt(p[0], p[1], p[2]);
+          trees.push({ x: p[0], y: p[1], z: p[2] });
+        }
+      });
+    }
+    // 未成熟树苗重放：保留生长年龄，继续计时
+    if (Array.isArray(data.saplings)) {
+      data.saplings.forEach((p) => {
+        if (Array.isArray(p) && p.length >= 3 && inBounds(p[0], p[1], p[2]) &&
+            blockAt(p[0], p[1], p[2]) === AIR) {
+          addSapling(p[0], p[1], p[2], typeof p[3] === "number" ? p[3] : 0);
+        }
+      });
     }
     if (Array.isArray(data.pos) && data.pos.length === 3) {
       const [x, y, z] = data.pos;
@@ -1441,6 +2091,10 @@
   window.addEventListener("keydown", (e) => {
     if (!started) return;
     if (quizOpen) {
+      if (rewardPhase) {
+        if (/^Digit[1-3]$/.test(e.code)) pickReward(Number(e.code.slice(5)) - 1);
+        return;
+      }
       if (e.code === "Escape") closeQuiz();
       if (/^Digit[1-4]$/.test(e.code)) {
         const btn = quizChoices.children[Number(e.code.slice(5)) - 1];
@@ -1548,6 +2202,8 @@
       camera.rotation.x = player.pitch;
     }
     updateParticles(dt);
+    updateTorches(now / 1000);
+    updateSaplings(dt, now / 1000);
     clouds.forEach((c) => {
       c.position.x += dt * 0.6;
       if (c.position.x > W + 15) c.position.x = -15;
@@ -1555,6 +2211,7 @@
     if (started) {
       updateDayNight(dt);
       const t = now / 1000;
+      updateWeather(dt, t);
       creatures.forEach((c) => updateCreature(c, dt, t));
       updateFireflies(dt, t);
       checkPhaseToast();

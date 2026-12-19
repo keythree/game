@@ -1,18 +1,23 @@
 /* 数轴青蛙跳：0–20 数轴上选加法/减法得数，青蛙逐格跳跃演示“接着数”。
  * 纯原生 JS（IIFE，"use strict"），无构建工具、无外部网络依赖。
  * 题库复用全局 MathQuestions（../js/math-questions.js）。
+ * 进度存档：frog-jump-session（可选）；最高分：frog-jump-best。
  */
 (() => {
   "use strict";
 
   const BEST_KEY = "frog-jump-best";
+  const SESSION_KEY = "frog-jump-session";
   const ROUND_TARGET = 8;
   const PAD_COUNT = 21;
-  const STEP_MS = 260;      // 每格跳跃动画时长
+  const STEP_MS = 350;      // 每格跳跃时长（带缓动）
   const PAUSE_MS = 120;      // 格间停顿
+  const PRE_ROLL_MS = 350;   // 起跳前预滚动时长
   const SHAKE_MS = 500;      // 答错摇晃锁定时长
+  const FOLLOW_K = 0.12;     // rAF 跟随插值系数（约 500ms 追上）
 
   // ---- DOM 引用 ----
+  const numberLine = document.getElementById("number-line");
   const padsTrack = document.getElementById("pads-track");
   const frogEl = document.getElementById("frog");
   const bubble = document.getElementById("count-bubble");
@@ -46,9 +51,14 @@
   let focusIndex = 0;
   let level = 1;              // 1 入门 / 2 挑战
   let levelManual = false;
+  let firstRun = true;        // 首题示范引导
   let token = 0;              // 动画代次，重开后使未完成回调失效
   let timers = [];
   let toastTimer = null;
+  // ---- 数轴自动跟随 ----
+  let followTarget = 0;
+  let rafId = 0;
+  let userScrub = false;
 
   // ---- 工具 ----
   function rand(min, max) {
@@ -200,6 +210,20 @@
     return padsTrack.querySelector('[data-pad="' + i + '"]');
   }
 
+  function padCenter(i) {
+    const pad = padEl(i);
+    if (!pad) return 0;
+    return pad.offsetLeft + pad.offsetWidth / 2;
+  }
+
+  function maxScroll() {
+    return Math.max(0, padsTrack.scrollWidth - numberLine.clientWidth);
+  }
+
+  function clampScroll(x) {
+    return Math.max(0, Math.min(x, maxScroll()));
+  }
+
   function placeFrog(padIndex) {
     frogPad = padIndex;
     const pad = padEl(padIndex);
@@ -223,14 +247,22 @@
     positionBubble();
   }
 
+  function clearGuide() {
+    padsTrack.querySelectorAll(".pad.guide").forEach((p) => p.classList.remove("guide"));
+    choicesEl.querySelectorAll(".choice.guide").forEach((b) => b.classList.remove("guide"));
+  }
+
   function highlightPads() {
     padsTrack.querySelectorAll(".pad").forEach((p) => {
-      p.classList.remove("selectable", "current", "landed");
+      p.classList.remove("selectable", "current", "landed", "guide");
     });
     const padSet = new Set(options.map((o) => o.value));
     padSet.forEach((v) => {
       const pad = padEl(v);
-      if (pad) pad.classList.add("selectable");
+      if (pad) {
+        pad.classList.add("selectable");
+        if (firstRun) pad.classList.add("guide");
+      }
     });
     const cur = padEl(frogPad);
     if (cur) cur.classList.add("current");
@@ -242,7 +274,7 @@
     options.forEach((opt) => {
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "choice";
+      btn.className = "choice" + (firstRun ? " guide" : "");
       btn.textContent = String(opt.value);
       btn.addEventListener("click", () => onChoice(options.indexOf(opt)));
       choicesEl.appendChild(btn);
@@ -260,6 +292,144 @@
     roundEl.textContent = "第 " + Math.min(round, ROUND_TARGET) + " / " + ROUND_TARGET + " 题";
   }
 
+  // ---- 数轴自动跟随（rAF 插值） ----
+  // 将滚动值夹紧到指定荷叶仍完整可见的区间（左右不压边）
+  function padVisibleRaw(raw, i) {
+    const pad = padEl(i);
+    if (!pad) return clampScroll(raw);
+    const leftLimit = pad.offsetLeft + pad.offsetWidth - numberLine.clientWidth; // 右缘留视口内
+    const rightLimit = pad.offsetLeft; // 左缘留视口内
+    return clampScroll(Math.max(leftLimit, Math.min(raw, rightLimit)));
+  }
+
+  function rangeRaw(lo, hi) {
+    const raw = (padCenter(lo) + padCenter(hi)) / 2 - numberLine.clientWidth / 2;
+    // 区间宽于视口或贴边时，优先保证目标荷叶可见
+    return padVisibleRaw(raw, targetPad);
+  }
+
+  function centerRaw(i) {
+    return padVisibleRaw(padCenter(i) - numberLine.clientWidth / 2, i);
+  }
+
+  function setFollowTarget(raw) {
+    followTarget = clampScroll(raw);
+    if (!userScrub) startFollower();
+  }
+
+  function startFollower() {
+    if (rafId) return;
+    rafId = window.requestAnimationFrame(followTick);
+  }
+
+  function followTick() {
+    rafId = 0;
+    if (userScrub) return;
+    const current = numberLine.scrollLeft;
+    const diff = followTarget - current;
+    if (Math.abs(diff) < 1) {
+      numberLine.scrollLeft = followTarget;
+      return;
+    }
+    numberLine.scrollLeft = current + diff * FOLLOW_K;
+    rafId = window.requestAnimationFrame(followTick);
+  }
+
+  // ---- 进度存档 ----
+  function readSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      if (!data || !data.question) return null;
+      const q = data.question;
+      const choices = (q.choices || []).map(Number);
+      if (choices.some((c) => Number.isNaN(c))) return null;
+      const answer = Number(q.answer);
+      if (Number.isNaN(answer) || answer < 0 || answer > 20) return null;
+      if (typeof q.a !== "number" || typeof q.b !== "number" || (q.op !== "+" && q.op !== "-")) return null;
+      return {
+        round: Math.min(ROUND_TARGET, Math.max(1, Number(data.round) || 1)),
+        score: Math.max(0, Number(data.score) || 0),
+        streak: Math.max(0, Number(data.streak) || 0),
+        level: data.level === 2 ? 2 : 1,
+        frogPad: Math.min(20, Math.max(0, Number(data.frogPad) || q.a)),
+        question: {
+          kind: q.op === "+" ? "add" : "sub",
+          text: q.text,
+          choices,
+          answer,
+          hint: q.hint || "",
+          visual: q.visual || null,
+          a: q.a,
+          b: q.b,
+          op: q.op,
+        },
+      };
+    } catch (err) {
+      return null;
+    }
+  }
+
+  function saveSession() {
+    try {
+      if (!currentQuestion || overlay.classList.contains("is-visible")) {
+        localStorage.removeItem(SESSION_KEY);
+        return;
+      }
+      localStorage.setItem(SESSION_KEY, JSON.stringify({
+        round,
+        score,
+        streak,
+        level,
+        frogPad,
+        question: {
+          text: currentQuestion.text,
+          choices: currentQuestion.choices,
+          answer: currentQuestion.answer,
+          hint: currentQuestion.hint,
+          visual: currentQuestion.visual,
+          a: currentQuestion.a,
+          b: currentQuestion.b,
+          op: currentQuestion.op,
+        },
+      }));
+    } catch (err) {
+      // 隐私模式等场景下静默兜底
+    }
+  }
+
+  function clearSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (err) {
+      // 静默兜底
+    }
+  }
+
+  function restoreSession(saved) {
+    currentQuestion = saved.question;
+    startPad = currentQuestion.a;
+    targetPad = currentQuestion.answer;
+    frogPad = saved.frogPad;
+    score = saved.score;
+    streak = saved.streak;
+    round = saved.round;
+    level = saved.level;
+    levelManual = false;
+    options = currentQuestion.choices.map((value) => ({ value, button: null, chosen: false }));
+    focusIndex = 0;
+    renderChoices();
+    updateKindLabel();
+    questionText.textContent = currentQuestion.text;
+    placeFrog(frogPad);
+    highlightPads();
+    updateHud();
+    userScrub = false;
+    // 延迟到布局完成后再定位，避免启动时荷叶偏移尚未就绪
+    window.requestAnimationFrame(() => setFollowTarget(rangeRaw(startPad, targetPad)));
+  }
+
   function newQuestion() {
     clearHint();
     currentQuestion = buildQuestion();
@@ -273,6 +443,10 @@
     placeFrog(startPad);
     highlightPads();
     updateHud();
+    // 阶段 A：出题定位，起点与目标同屏
+    userScrub = false;
+    setFollowTarget(rangeRaw(startPad, targetPad));
+    saveSession();
   }
 
   // ---- 反馈 ----
@@ -285,13 +459,18 @@
     }, 1800);
   }
 
-  function correctToast(q, bonus) {
-    const base = [
-      "跳对啦！" + q.text.replace("?", String(q.answer)),
-      "接着数真厉害！" + q.text.replace("?", String(q.answer)),
-      "小青蛙稳稳落地，又对一题！",
-    ];
-    let msg = base[rand(0, base.length - 1)];
+  function correctToast(q, bonus, isFirst) {
+    let msg;
+    if (isFirst) {
+      msg = "小青蛙会一格一格跳过去！" + q.text.replace("?", String(q.answer));
+    } else {
+      const base = [
+        "跳对啦！" + q.text.replace("?", String(q.answer)),
+        "接着数真厉害！" + q.text.replace("?", String(q.answer)),
+        "小青蛙稳稳落地，又对一题！",
+      ];
+      msg = base[rand(0, base.length - 1)];
+    }
     if (bonus > 0) msg += "  +" + bonus + " 连对";
     return msg;
   }
@@ -396,6 +575,7 @@
     const opt = options[i];
     opt.chosen = true;
     opt.button.classList.add("correct");
+    clearGuide();
     clearHint();
 
     streak += 1;
@@ -408,18 +588,25 @@
     const steps = q.b;
     const stepToken = token;
     let current = startPad;
+    const isFirst = firstRun;
+    firstRun = false;
+
+    // 阶段 B：起跳前预滚动到起点 + 目标区间
+    setFollowTarget(rangeRaw(startPad, targetPad));
 
     bubble.hidden = false;
-    let delay = 0;
+    let delay = PRE_ROLL_MS;
     for (let s = 1; s <= steps; s += 1) {
       if (s > 1) delay += PAUSE_MS;
       const next = current + dir;
+      current = next;
       later(() => {
         if (token !== stepToken) return;
-        current = next;
-        placeFrog(current);
+        placeFrog(next);
         highlightPads();
-        showBubble(current);
+        showBubble(next);
+        // 阶段 C：逐格跟随当前落点居中
+        setFollowTarget(centerRaw(next));
       }, delay);
       delay += STEP_MS;
     }
@@ -433,7 +620,9 @@
       frogEl.classList.add("anim-cheer");
       showStar();
       bubble.hidden = true;
-      showToast(correctToast(q, bonus));
+      showToast(correctToast(q, bonus, isFirst));
+      // 阶段 D：落定居中
+      setFollowTarget(centerRaw(targetPad));
       // 跨越 10 时提示凑十/破十，展开提示面板展示十格盘
       if ((q.op === "+" && startPad < 10 && targetPad > 10) ||
           (q.op === "-" && startPad > 10 && targetPad < 10)) {
@@ -503,6 +692,7 @@
       "答对 " + ROUND_TARGET + " 题，得分 " + score + "，连对 " + streak + " 次。最高分 " + best + "。" +
       randomCheer();
     overlay.classList.add("is-visible");
+    clearSession();
     updateHud();
   }
 
@@ -515,9 +705,11 @@
     streak = 0;
     animating = false;
     levelManual = false;
+    firstRun = true;
     bubble.hidden = true;
     overlay.classList.remove("is-visible");
     clearHint();
+    clearSession();
     updateLevelToggle();
     updateHud();
     newQuestion();
@@ -576,11 +768,32 @@
     if (!animating) newQuestion();
   });
 
+  // 手动拖动数轴：暂停自动写回，下一题出题时重新接管
+  numberLine.addEventListener("pointerdown", (event) => {
+    if (event.target.closest && event.target.closest(".pad")) return;
+    userScrub = true;
+    if (rafId) {
+      window.cancelAnimationFrame(rafId);
+      rafId = 0;
+    }
+  });
+
   window.addEventListener("keydown", onKey);
-  window.addEventListener("resize", () => placeFrog(frogPad));
+  window.addEventListener("resize", () => {
+    placeFrog(frogPad);
+    // 视口变化只夹紧滚动位置；跟随目标保持当前阶段（出题区间 / 落点）
+    numberLine.scrollLeft = clampScroll(numberLine.scrollLeft);
+  });
+  window.addEventListener("beforeunload", saveSession);
 
   // ---- 启动 ----
   buildPads();
   updateLevelToggle();
-  newQuestion();
+  const saved = readSession();
+  if (saved) {
+    restoreSession(saved);
+    firstRun = false;
+  } else {
+    newQuestion();
+  }
 })();

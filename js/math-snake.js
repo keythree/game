@@ -8,8 +8,8 @@
   "use strict";
 
   // ---------- 常量 ----------
-  const COLS = 20;
-  const ROWS = 20;
+  const COLS = 10;
+  const ROWS = 10;
   const TARGET_ROUND = 10;
   const START_INTERVAL = { 1: 150, 2: 130 };
   const MIN_INTERVAL = 75;
@@ -17,6 +17,8 @@
   const STUN_FACTOR = 1.6;
   const REFILL_MS = 1200;
   const BEST_KEY = "math-snake-best";
+  const SESSION_KEY = "math-snake-session";
+  const STAR_POOL = 12;
 
   const FONT_STACK = '"PingFang SC", "Hiragino Sans GB", "Noto Sans SC", "Microsoft YaHei", sans-serif';
 
@@ -45,6 +47,7 @@
   const questionText = document.getElementById("question-text");
   const questionKind = document.getElementById("question-kind");
   const roundEl = document.getElementById("round");
+  const guideEl = document.getElementById("guide");
   const hintPanel = document.getElementById("hint-panel");
   const hintText = document.getElementById("hint-text");
   const visualPanel = document.getElementById("visual-panel");
@@ -117,6 +120,83 @@
     } catch (e) {
       return 0;
     }
+  }
+
+  // ---------- 对局存档（可选，向后兼容；缺失/损坏按新局处理） ----------
+  function validCell(p) {
+    return p && Number.isInteger(p.x) && Number.isInteger(p.y) && p.x >= 0 && p.y >= 0 && p.x < COLS && p.y < ROWS;
+  }
+
+  function isValidSession(d) {
+    if (!d || typeof d.score !== "number" || typeof d.round !== "number") return false;
+    if (!Array.isArray(d.apples) || d.apples.length < 1) return false;
+    if (!Array.isArray(d.snake) || d.snake.length < 3) return false;
+    if (!d.question || !Array.isArray(d.question.choices) || typeof d.question.answer !== "number") return false;
+    if (!d.apples.every(validCell)) return false;
+    if (!d.snake.every(validCell)) return false;
+    return true;
+  }
+
+  function readSession() {
+    try {
+      const raw = localStorage.getItem(SESSION_KEY);
+      if (!raw) return null;
+      const data = JSON.parse(raw);
+      return isValidSession(data) ? data : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function saveSession() {
+    if (over) return;
+    try {
+      const data = {
+        score,
+        round,
+        streak: typeof streak === "number" ? streak : 0,
+        level,
+        question,
+        apples: apples.map((a) => ({ x: a.x, y: a.y, value: a.value, correct: a.correct })),
+        snake: snake.map((p) => ({ x: p.x, y: p.y })),
+      };
+      localStorage.setItem(SESSION_KEY, JSON.stringify(data));
+    } catch (e) {
+      // 隐私模式等场景静默忽略
+    }
+  }
+
+  function clearSession() {
+    try {
+      localStorage.removeItem(SESSION_KEY);
+    } catch (e) {
+      // 忽略
+    }
+  }
+
+  function restoreSession(data) {
+    score = data.score;
+    round = data.round;
+    streak = typeof data.streak === "number" ? data.streak : 0;
+    level = data.level === 2 ? 2 : 1;
+    question = data.question;
+    apples = data.apples;
+    snake = data.snake;
+    wrongCount = 0;
+    paused = false;
+    over = false;
+    stunUntil = 0;
+    lastTick = 0;
+    stars = [];
+    dir = dirs.right;
+    queuedDir = dir;
+    levelToggle.textContent = level === 1 ? "入门" : "挑战";
+    hideHintPanel();
+    overlay.classList.remove("is-visible");
+    trophyImg.style.display = "none";
+    pauseBtn.textContent = "暂停";
+    renderQuestionBar();
+    updateHud();
   }
 
   // ---------- 出题 ----------
@@ -256,6 +336,12 @@
     questionText.textContent = question.text;
     questionKind.textContent = KIND_LABEL[question.kind] || "练习";
     roundEl.textContent = "第 " + round + " / " + TARGET_ROUND + " 题";
+    updateGuide();
+  }
+
+  function updateGuide() {
+    if (!guideEl) return;
+    guideEl.hidden = !(round === 0 && !over);
   }
 
   function updateHud() {
@@ -347,6 +433,7 @@
   function endGame(won) {
     over = true;
     clearTimeout(refillTimer);
+    clearSession();
     if (won) {
       const cheer = pick([
         "小蛇跟着你长大啦！",
@@ -395,6 +482,7 @@
     wrongCount = 0;
     placeApples();
     renderQuestionBar();
+    saveSession();
   }
 
   function onWrong(eaten) {
@@ -414,6 +502,7 @@
     showToast(wrongMsg, "warn");
     showHintPanel();
     scheduleRefill();
+    saveSession();
   }
 
   function effectiveInterval(now) {
@@ -465,10 +554,11 @@
   function reset() {
     clearTimeout(refillTimer);
     clearTimeout(toastTimer);
+    clearSession();
     snake = [
-      { x: 8, y: 10 },
-      { x: 7, y: 10 },
-      { x: 6, y: 10 },
+      { x: 5, y: 5 },
+      { x: 4, y: 5 },
+      { x: 3, y: 5 },
     ];
     dir = dirs.right;
     queuedDir = dir;
@@ -503,6 +593,7 @@
     placeApples();
     hideHintPanel();
     renderQuestionBar();
+    saveSession();
   }
 
   // ---------- 方向输入 ----------
@@ -555,7 +646,7 @@
 
   // ---------- Canvas 尺寸 ----------
   function applyCanvasSize(cssSize) {
-    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    const dpr = Math.min(2, Math.max(1, window.devicePixelRatio || 1));
     canvas.style.width = cssSize + "px";
     canvas.style.height = cssSize + "px";
     canvas.width = Math.round(cssSize * dpr);
@@ -564,16 +655,10 @@
   }
 
   function resizeCanvas() {
+    // 宽度优先：棋盘边长取容器宽与 520 的较小值；纵向不足时页面自然滚动，不压缩棋盘。
     const parentWidth = canvas.parentElement.clientWidth || 520;
-    let cssSize = Math.min(520, parentWidth);
+    const cssSize = Math.min(520, parentWidth);
     applyCanvasSize(cssSize);
-    for (let i = 0; i < 3; i += 1) {
-      const pageHeight = Math.max(document.documentElement.scrollHeight, document.body.scrollHeight);
-      const overflow = pageHeight - window.innerHeight;
-      if (overflow <= 1) break;
-      cssSize = Math.max(340, cssSize - overflow);
-      applyCanvasSize(cssSize);
-    }
   }
 
   // ---------- 绘制 ----------
@@ -590,6 +675,7 @@
 
   function spawnStars(head) {
     for (let i = 0; i < 3; i += 1) {
+      if (stars.length >= STAR_POOL) stars.shift();
       stars.push({
         x: head.x,
         y: head.y,
@@ -647,11 +733,24 @@
       ctx.ellipse(cx + r * 0.35, cy - r * 0.95, r * 0.3, r * 0.18, -0.5, 0, Math.PI * 2);
       ctx.fill();
     }
+    // 白色圆角徽章：宽度按实测文字宽度 + 左右内边距，两位数字不裁切。
+    const fontSize = window.innerWidth < 720 ? 28 : 32;
+    ctx.font = "800 " + fontSize + "px " + FONT_STACK;
+    const textWidth = ctx.measureText(apple.value).width;
+    const padX = 4;
+    const badgeW = textWidth + padX * 2;
+    const badgeH = Math.max(fontSize * 1.12, cell * 0.56);
+    ctx.fillStyle = "#FFFFFF";
+    roundRectPath(cx - badgeW / 2, cy - badgeH / 2, badgeW, badgeH, badgeH / 2);
+    ctx.fill();
+    ctx.strokeStyle = "rgba(74, 55, 40, 0.18)";
+    ctx.lineWidth = Math.max(1.2, cell * 0.03);
+    ctx.stroke();
+
     ctx.fillStyle = "#4A3728";
-    ctx.font = "700 " + Math.round(cell * 0.5) + "px " + FONT_STACK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(apple.value, cx, cy + cell * 0.03);
+    ctx.fillText(apple.value, cx, cy + fontSize * 0.04);
   }
 
   function drawSnakePart(part, index, cell) {
@@ -764,7 +863,13 @@
 
   // ---------- 启动 ----------
   resizeCanvas();
-  reset();
+  const savedSession = readSession();
+  if (savedSession) {
+    restoreSession(savedSession);
+  } else {
+    reset();
+  }
+  window.addEventListener("beforeunload", saveSession);
   requestAnimationFrame(() => {
     resizeCanvas();
     draw();

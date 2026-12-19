@@ -1,9 +1,10 @@
 /* ============================================================
  * 数轴青蛙跳 · 游戏专属样式（仅作用于 body.kids）
  * 不写入 site.css / kids-math.css；通用动画类复用共享主题。
+ * 字号/热区对照 docs/design-frog-ui.md §2：桌面 ≥32px、手机 ≥28px。
  * ============================================================ */
 
-/* ---- 题目栏 ---- */
+/* ---- 题目栏（算式为全页视觉焦点） ---- */
 body.kids .question-bar {
   display: flex;
   align-items: center;
@@ -23,9 +24,12 @@ body.kids #question-kind {
 }
 
 body.kids #question-text {
-  font-size: clamp(26px, 5vw, 34px);
+  flex: 1 1 auto;
+  font-size: clamp(32px, 6vw, 34px);
+  font-weight: 800;
   letter-spacing: 0.04em;
   color: #4A3728;
+  font-variant-numeric: tabular-nums;
 }
 
 /* ---- 数轴与荷叶 ---- */
@@ -38,6 +42,7 @@ body.kids #number-line {
   border-radius: 20px;
   background: rgba(111, 195, 232, 0.1);
   -webkit-overflow-scrolling: touch;
+  touch-action: pan-x;
 }
 
 body.kids #pads-track {
@@ -45,18 +50,19 @@ body.kids #pads-track {
   display: flex;
   gap: 10px;
   min-width: max-content;
-  height: 124px;
+  height: 120px;
   padding: 0 6px;
 }
 
 body.kids .pad {
   position: relative;
-  flex: 0 0 56px;
-  width: 56px;
-  height: 56px;
+  flex: 0 0 52px;
+  width: 52px;
+  height: 52px;
   align-self: flex-end;
   background: #7BC96F;
   border-radius: 50%;
+  transform-origin: center;
 }
 
 body.kids .pad-img {
@@ -73,8 +79,9 @@ body.kids .pad-num {
   display: grid;
   place-items: center;
   font-weight: 800;
-  font-size: 22px;
+  font-size: 32px;
   color: #4A3728;
+  font-variant-numeric: tabular-nums;
 }
 
 body.kids .pad.selectable {
@@ -95,17 +102,22 @@ body.kids .pad.landed {
   outline-offset: 2px;
 }
 
+body.kids .pad.selectable:active {
+  transform: scale(0.94);
+  transition: transform 0.1s ease;
+}
+
 /* ---- 青蛙 ---- */
 body.kids #frog {
   position: absolute;
-  top: 44px;
+  top: 16px;
   left: 0;
   width: 52px;
   height: 52px;
   z-index: 3;
   background: #7BC96F;
   border-radius: 50%;
-  transition: left 0.26s ease;
+  transition: left 0.35s cubic-bezier(0.34, 0.9, 0.44, 1);
 }
 
 body.kids #frog img {
@@ -123,16 +135,16 @@ body.kids #hint-panel[hidden] {
 /* ---- 计数气泡 ---- */
 body.kids #count-bubble {
   position: absolute;
-  top: 4px;
-  min-width: 42px;
-  height: 42px;
+  top: 2px;
+  min-width: 44px;
+  min-height: 44px;
   display: grid;
   place-items: center;
   padding: 0 8px;
   background: #FFA94D;
   color: #4A3728;
   font-weight: 800;
-  font-size: 22px;
+  font-size: 28px;
   border-radius: 14px;
   z-index: 4;
   transform: translateX(-50%);
@@ -161,16 +173,17 @@ body.kids #choices {
 
 body.kids .choice {
   min-width: 64px;
-  min-height: 56px;
+  min-height: 52px;
   padding: 10px 22px;
   border: 1.5px solid var(--line);
   border-radius: 18px;
   background: #FFFFFF;
   color: #4A3728;
-  font-size: 28px;
+  font-size: 32px;
   font-weight: 800;
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 0.1s ease, box-shadow 0.15s ease, background 0.15s ease;
 }
 
 body.kids .choice:hover,
@@ -178,6 +191,11 @@ body.kids .choice:focus-visible {
   transform: translateY(-2px);
   box-shadow: var(--shadow);
   outline: none;
+}
+
+body.kids .choice:active {
+  transform: scale(0.96);
+  background: #FFF3D6;
 }
 
 body.kids .choice.correct {
@@ -209,6 +227,7 @@ body.kids #hint-panel {
 body.kids #hint-text {
   margin: 0 0 10px;
   font-size: 16px;
+  line-height: 1.6;
   color: #4A3728;
 }
 
@@ -234,7 +253,7 @@ body.kids .dots-col {
 body.kids .dots-col .dots-label {
   font-size: 14px;
   font-weight: 700;
-  color: #8A7363;
+  color: #6B5340;
 }
 
 body.kids .dots-col .dots-row {
@@ -265,31 +284,83 @@ body.kids #overlay img#trophy {
   margin: 0 auto 8px;
 }
 
-/* ---- 窄屏适配：数轴横向滚动，荷叶略缩小 ---- */
+/* ---- 首题引导：呼吸高亮 ---- */
+@keyframes kf-guide-breathe {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+
+body.kids .pad.guide,
+body.kids .choice.guide {
+  animation: kf-guide-breathe 1.4s ease-in-out infinite;
+}
+
+/* ---- HUD 数字字重基线（尺寸按档位媒体查询覆盖） ---- */
+body.kids .stat strong {
+  font-weight: 800;
+}
+
+/* ---- 桌面 ≥1280：HUD 数字达标 ---- */
+@media (min-width: 1280px) {
+  body.kids .stat strong {
+    font-size: 32px;
+  }
+
+  body.kids .toolbar .btn {
+    min-height: 48px;
+    font-size: 15px;
+  }
+}
+
+/* ---- 窄屏（手机竖屏 390×844） ---- */
 @media (max-width: 720px) {
+  body.kids #question-text {
+    flex-basis: 100%;
+    font-size: 28px;
+  }
+
   body.kids #pads-track {
     gap: 8px;
-    height: 116px;
+    height: 108px;
   }
 
   body.kids .pad {
-    flex: 0 0 52px;
-    width: 52px;
-    height: 52px;
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
   }
 
   body.kids .pad-num {
-    font-size: 20px;
+    font-size: 28px;
   }
 
   body.kids #frog {
-    width: 48px;
-    height: 48px;
+    width: 44px;
+    height: 44px;
+    top: 16px;
+  }
+
+  body.kids .stat strong {
+    font-size: 28px;
+    font-weight: 800;
   }
 
   body.kids .choice {
     min-width: 58px;
-    min-height: 52px;
-    font-size: 26px;
+    min-height: 44px;
+    font-size: 28px;
+  }
+
+  body.kids .toolbar .btn {
+    min-height: 56px;
+    font-size: 14px;
+  }
+
+  body.kids .hint {
+    font-size: 14px;
+  }
+
+  body.kids #hint-text {
+    font-size: 15px;
   }
 }

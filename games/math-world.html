@@ -51,6 +51,10 @@
         <p id="quiz-feedback" class="quiz-feedback" role="status"></p>
         <p id="quiz-hint" class="quiz-hint" hidden></p>
         <canvas id="quiz-visual" class="quiz-visual" width="280" height="150" hidden></canvas>
+        <div id="quiz-rewards" class="quiz-rewards" hidden>
+          <p class="rewards-title">选一个奖励吧 🎁</p>
+          <div id="reward-choices" class="reward-choices"></div>
+        </div>
       </div>
     </div>
 
@@ -60,11 +64,11 @@
         <p class="eyebrow">3D 方块冒险</p>
         <h1>数学世界</h1>
         <p id="start-desc" class="lead">
-          探索方块世界，找到 5 个数学宝箱。答对题目赢方块，宝箱随即消失；全部答对，城堡大门就会打开。
-          顶部「📖 练习」按钮可随时答题赚木板。进度自动保存。
+          探索方块世界，找到 5 个数学宝箱。答对题目三选一赢奖励——火把能照亮夜晚！
+          全部答对，城堡大门就会打开。顶部「📖 练习」按钮可随时答题。进度自动保存。
         </p>
         <ul class="start-help">
-          <li><strong>电脑：</strong>WASD 移动 · 空格跳 · 鼠标转视角 · 左键挖 / 右键放 · E 开宝箱 · P 随时练习（答题按 1-4）· 1-6 选方块</li>
+          <li><strong>电脑：</strong>WASD 移动 · 空格跳 · 鼠标转视角 · 左键挖 / 右键放 · E 开宝箱 · P 随时练习（答题按 1-4，选奖励按 1-3）· 1-6 选方块</li>
           <li><strong>手机 / 平板：</strong>左下摇杆移动 · 滑动屏幕转视角 · 右下按钮 跳 / 挖 / 放 / 互动</li>
         </ul>
         <button id="start-btn" class="btn btn-primary big" type="button">进入世界</button>
