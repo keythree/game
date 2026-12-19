@@ -598,7 +598,7 @@
   function tryInteract() {
     const hit = raycastVoxel(REACH);
     if (!hit) return;
-    if (hit.id === CHEST || hit.id === CHEST_OPEN) {
+    if (hit.id === CHEST) {
       const chest = CHESTS.find((c) => c.x === hit.x && c.y === hit.y && c.z === hit.z);
       if (chest) openQuiz(chest);
     }
@@ -613,11 +613,12 @@
   let activeQuestion = null;
 
   function openQuiz(chest) {
-    activeChest = chest;
-    activeQuestion = chest.solved ? window.MathQuestions.random() : window.MathQuestions.make(chest.kind);
+    activeChest = chest || null;
+    const isFirst = chest && !chest.solved;
+    activeQuestion = isFirst ? window.MathQuestions.make(chest.kind) : window.MathQuestions.random();
     quizOpen = true;
     if (document.pointerLockElement) document.exitPointerLock();
-    quizKind.textContent = chest.solved ? "练习挑战 · " + KIND_LABEL[activeQuestion.kind] : chest.label;
+    quizKind.textContent = isFirst ? chest.label : "练习挑战 · " + KIND_LABEL[activeQuestion.kind];
     quizText.textContent = activeQuestion.text;
     quizFeedback.textContent = "";
     quizHint.hidden = true;
@@ -644,12 +645,12 @@
       btn.classList.add("correct");
       quizFeedback.textContent = "答对啦！🎉";
       const chest = activeChest;
-      const firstTime = !chest.solved;
+      const firstTime = chest && !chest.solved;
       window.setTimeout(() => {
         closeQuiz();
         if (firstTime) {
           chest.solved = true;
-          setBlock(chest.x, chest.y, chest.z, CHEST_OPEN);
+          setBlock(chest.x, chest.y, chest.z, AIR);
           rebuildMesh();
           addItem(chest.reward.id, chest.reward.n);
           toast("+" + chest.reward.n + " " + (BLOCK_NAMES[chest.reward.id] || "方块") + "！");
@@ -659,7 +660,7 @@
         } else {
           addItem(PLANK, 3);
           toast("练习成功 +3 木板！");
-          burst(new THREE.Vector3(chest.x + 0.5, chest.y + 1.2, chest.z + 0.5), 0x8fd18a, 24, 5);
+          burst(new THREE.Vector3(player.pos.x, player.pos.y + 1.6, player.pos.z), 0x8fd18a, 24, 5);
         }
         saveGame();
       }, 750);
@@ -873,7 +874,7 @@
       data.solved.forEach((s, i) => {
         if (s && CHESTS[i]) {
           CHESTS[i].solved = true;
-          setBlock(CHESTS[i].x, CHESTS[i].y, CHESTS[i].z, CHEST_OPEN);
+          setBlock(CHESTS[i].x, CHESTS[i].y, CHESTS[i].z, AIR);
         }
       });
     }
@@ -898,6 +899,10 @@
   renderHotbar();
   updateProgress();
   window.addEventListener("beforeunload", saveGame);
+
+  $("practice-btn").addEventListener("click", () => {
+    if (started && !quizOpen) openQuiz(null);
+  });
 
   $("reset-btn").addEventListener("click", () => {
     if (window.confirm("确定要清空进度和方块，重新开始吗？")) {
