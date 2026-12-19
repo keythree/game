@@ -1442,11 +1442,16 @@
     if (!started) return;
     if (quizOpen) {
       if (e.code === "Escape") closeQuiz();
+      if (/^Digit[1-4]$/.test(e.code)) {
+        const btn = quizChoices.children[Number(e.code.slice(5)) - 1];
+        if (btn && !btn.disabled) btn.click();
+      }
       return;
     }
     keys[e.code] = true;
     if (["Space", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.code)) e.preventDefault();
     if (e.code === "KeyE") tryInteract();
+    if (e.code === "KeyP") openQuiz(null);
     if (/^Digit[1-6]$/.test(e.code)) {
       const ids = HOTBAR_ORDER.filter((id) => (inventory[id] || 0) > 0).slice(0, 6);
       const pick = ids[Number(e.code.slice(5)) - 1];
