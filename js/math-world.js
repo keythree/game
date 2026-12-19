@@ -100,10 +100,117 @@
   const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 220);
   camera.rotation.order = "YXZ";
 
-  scene.add(new THREE.AmbientLight(0xffffff, 0.72));
+  const ambient = new THREE.AmbientLight(0xffffff, 0.72);
+  scene.add(ambient);
   const sun = new THREE.DirectionalLight(0xfff4e0, 0.62);
   sun.position.set(30, 60, 18);
   scene.add(sun);
+
+  // ---------- 昼夜时钟与天空天体（不新增光源，复用 ambient/sun） ----------
+  const DAY_LENGTH = 240;                 // 一昼夜 240s：白天108 / 黄昏36 / 夜晚60 / 黎明36
+  let dayTime = 0;                        // 相位 p ∈ [0,1)，进入世界从白天起始，不存档
+  let dayFactor = 1;                      // 白天生物系数 0..1
+  let nightFactor = 0;                     // 夜行生物系数 0..1
+
+  // 关键帧：p 相位 / 天空雾色 / 雾近远 / 环境光色强度 / 主光色强度位置 / 星星透明度
+  const SKY_KEYS = [
+    { p: 0.000, sky: 0x87CEEB, fogNear: 35, fogFar: 95, amb: 0xFFFFFF, ambI: 0.72, sun: 0xFFF4E0, sunI: 0.62, sunPos: [30, 60, 18], star: 0 },
+    { p: 0.450, sky: 0xF4B183, fogNear: 32, fogFar: 88, amb: 0xD9B8C8, ambI: 0.58, sun: 0xFFD9A0, sunI: 0.45, sunPos: [26, 10, -16], star: 0 },
+    { p: 0.600, sky: 0x1B2A4A, fogNear: 30, fogFar: 80, amb: 0x8FA3C8, ambI: 0.28, sun: 0xBFD4FF, sunI: 0.18, sunPos: [-20, 40, -12], star: 1 },
+    { p: 0.850, sky: 0x6C8EBF, fogNear: 35, fogFar: 95, amb: 0xFFE2C8, ambI: 0.45, sun: 0xFFE8C8, sunI: 0.32, sunPos: [-26, 14, 10], star: 0 },
+    { p: 1.000, sky: 0x87CEEB, fogNear: 35, fogFar: 95, amb: 0xFFFFFF, ambI: 0.72, sun: 0xFFF4E0, sunI: 0.62, sunPos: [30, 60, 18], star: 0 },
+  ];
+  SKY_KEYS.forEach((k) => {
+    k.skyC = new THREE.Color(k.sky);
+    k.ambC = new THREE.Color(k.amb);
+    k.sunC = new THREE.Color(k.sun);
+    k.sunV = new THREE.Vector3(k.sunPos[0], k.sunPos[1], k.sunPos[2]);
+  });
+
+  function dayNightFactors(p) {
+    if (p < 0.450) return { day: 1, night: 0 };
+    if (p < 0.600) { const u = (p - 0.450) / 0.150; return { day: 1 - u, night: u }; }
+    if (p < 0.850) return { day: 0, night: 1 };
+    const u = (p - 0.850) / 0.150;
+    return { day: u, night: 1 - u };
+  }
+
+  // 星星：单组 Points，远空穹顶，透明度随夜间系数
+  const STAR_COUNT = 120;
+  const starPos = new Float32Array(STAR_COUNT * 3);
+  for (let i = 0; i < STAR_COUNT; i += 1) {
+    const az = Math.random() * Math.PI * 2;
+    const el = 0.18 + Math.random() * 1.35;
+    const r = 100;
+    starPos[i * 3] = Math.cos(az) * Math.cos(el) * r;
+    starPos[i * 3 + 1] = Math.sin(el) * r;
+    starPos[i * 3 + 2] = Math.sin(az) * Math.cos(el) * r;
+  }
+  const starGeo = new THREE.BufferGeometry();
+  starGeo.setAttribute("position", new THREE.BufferAttribute(starPos, 3));
+  const starMat = new THREE.PointsMaterial({
+    color: 0xffffff, size: 2.2, sizeAttenuation: false,
+    transparent: true, opacity: 0, depthWrite: false, fog: false,
+  });
+  const stars = new THREE.Points(starGeo, starMat);
+  scene.add(stars);
+
+  // 太阳（本体 + 加法光晕）与月亮：billboard，随昼夜系数显隐
+  const sunBallMat = new THREE.MeshBasicMaterial({ color: 0xFFF4D6, transparent: true, fog: false, opacity: 1 });
+  const sunGlowMat = new THREE.MeshBasicMaterial({
+    color: 0xFFF4D6, transparent: true, opacity: 0.25, fog: false,
+    blending: THREE.AdditiveBlending, depthWrite: false,
+  });
+  const sunBall = new THREE.Mesh(new THREE.PlaneGeometry(6, 6), sunBallMat);
+  const sunGlow = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), sunGlowMat);
+  const moonMat = new THREE.MeshBasicMaterial({ color: 0xE8EEFF, transparent: true, fog: false, opacity: 0 });
+  const moon = new THREE.Mesh(new THREE.PlaneGeometry(5, 5), moonMat);
+  scene.add(sunGlow, sunBall, moon);
+
+  const _lv = new THREE.Vector3();
+  function updateDayNight(dt) {
+    dayTime = (dayTime + dt / DAY_LENGTH) % 1;
+    const p = dayTime;
+    const f = dayNightFactors(p);
+    dayFactor = f.day;
+    nightFactor = f.night;
+
+    // 落到相邻关键帧并平滑插值
+    let i = 0;
+    while (i < SKY_KEYS.length - 2 && p > SKY_KEYS[i + 1].p) i += 1;
+    const a = SKY_KEYS[i], b = SKY_KEYS[i + 1];
+    let u = (p - a.p) / (b.p - a.p);
+    u = Math.max(0, Math.min(1, u));
+    u = u * u * (3 - 2 * u);
+
+    scene.background.lerpColors(a.skyC, b.skyC, u);
+    scene.fog.color.copy(scene.background);
+    scene.fog.near = THREE.MathUtils.lerp(a.fogNear, b.fogNear, u);
+    scene.fog.far = THREE.MathUtils.lerp(a.fogFar, b.fogFar, u);
+    ambient.color.lerpColors(a.ambC, b.ambC, u);
+    ambient.intensity = THREE.MathUtils.lerp(a.ambI, b.ambI, u);
+    sun.color.lerpColors(a.sunC, b.sunC, u);
+    sun.intensity = THREE.MathUtils.lerp(a.sunI, b.sunI, u);
+    sun.position.lerpVectors(a.sunV, b.sunV, u);
+    starMat.opacity = THREE.MathUtils.lerp(a.star, b.star, u);
+
+    // 日月 billboard：沿主光方向远置，朝向相机
+    _lv.copy(sun.position).normalize().multiplyScalar(90);
+    sunBall.position.copy(_lv);
+    sunGlow.position.copy(_lv);
+    sunBall.quaternion.copy(camera.quaternion);
+    sunGlow.quaternion.copy(camera.quaternion);
+    sunBallMat.opacity = dayFactor * 0.95;
+    sunGlowMat.opacity = dayFactor * 0.25;
+
+    _lv.set(-20, 40, -12).normalize().multiplyScalar(90);
+    moon.position.copy(_lv);
+    moon.quaternion.copy(camera.quaternion);
+    moonMat.opacity = nightFactor * 0.95;
+
+    // 云随夜色轻微压暗
+    cloudMat.opacity = 0.85 - nightFactor * 0.4;
+  }
 
   // ---------- 程序化纹理图集 ----------
   const atlasCanvas = document.createElement("canvas");
@@ -399,6 +506,400 @@
     cloud.position.set(rng() * W, 24 + rng() * 3, rng() * W);
     scene.add(cloud);
     clouds.push(cloud);
+  }
+
+  // ---------- 生物：独立图集 + 对象池（不写入体素数组，不触发网格重建） ----------
+  const CR_TILE = { RABBIT: 0, CHICK: 1, BUTTERFLY: 2, OWL: 3, BAT: 4, FIREFLY: 5 };
+  const CR_PALETTE = {
+    K: "#3A2D1A", W: "#F5F1E8", w: "#E2D9C8", P: "#FFB3AC", C: "#FF8A80",
+    Y: "#FFD95E", y: "#F2B93B", O: "#FFA94D", V: "#B79CFF", v: "#8D7CF0",
+    S: "#FFF8EC", M: "#4A3728", N: "#8A6B4F", n: "#6E5238", B: "#E8D3B0",
+    G: "#5C5470", g: "#463F58", E: "#FFB3AC", F: "#FBE97C", L: "#5E8C4A", l: "#4A6B3A",
+  };
+  const CR_GRIDS = [
+    // 0 兔子
+    [
+      "................",
+      "...WP......PW...",
+      "...WP......PW...",
+      "...WP......PW...",
+      "...WP......PW...",
+      "..WWWWWWWWWWWW..",
+      "..WWKKWWWWKKWW..",
+      "..WWWWWWWWWWWW..",
+      "..WWCCWWWWCCWW..",
+      "..WWWWWWWWWWWW..",
+      "...WWWWWWWWWW...",
+      "...WWWWWWWWWW...",
+      "...WWwWWWWwWW...",
+      "....WWWWWWWW....",
+      "....Ww....wW....",
+      "................",
+    ],
+    // 1 小鸡
+    [
+      "................",
+      ".....YYYYYY.....",
+      "....YYYYYYYY....",
+      "....YKYYYYKY....",
+      "....YYYYYYYY....",
+      "....YYYOOYYY....",
+      "....YYYYYYYY....",
+      "...YYYYYYYYYY...",
+      "...YYyYYYYyYY...",
+      "...YYyYYYYyYY...",
+      "...YYYYYYYYYY...",
+      "...YOY....YOY...",
+      "....YY....YY....",
+      "................",
+      "................",
+      "................",
+    ],
+    // 2 蝴蝶
+    [
+      "................",
+      "..VV........VV..",
+      "..VVV..SS..VVV..",
+      ".VVVVVSSSSVVVVV.",
+      ".vVVVSSSSSSVVVv.",
+      "..vVVVSSVVVv....",
+      "...vVVMMVVv.....",
+      ".....VMMV.......",
+      "...vVVMMVVv.....",
+      "..vVVVSSVVVv....",
+      ".vVVVSSSSSSVVVv.",
+      ".VVVVVSSSSVVVVV.",
+      "..VVV..SS..VVV..",
+      "..VV........VV..",
+      "................",
+      "................",
+    ],
+    // 3 猫头鹰
+    [
+      ".NN..........NN.",
+      ".NNN........NNN.",
+      ".NNNN......NNNN.",
+      "..NNNNNNNNNNNN..",
+      "..NWWKNNNNKWWN..",
+      "..NWWKNNNNKWWN..",
+      "..NNNNNOONNNN...",
+      "..NNBBBBBNNN....",
+      "..nBBBBBBBn.....",
+      "..nBBBBBBBn.....",
+      "..nBBBBBBBn.....",
+      "..nBBBBBBBn.....",
+      "...nBBBBBn......",
+      "....NN..NN......",
+      "................",
+      "................",
+    ],
+    // 4 蝙蝠
+    [
+      "................",
+      "G..............G",
+      "GG............GG",
+      "GGG..KK..GGG....",
+      "GggVVVVVVVVVVggG",
+      ".GggVVVVVVVVggG.",
+      "..GgVVVMMVVVgG..",
+      "...GvVMMMMVvG...",
+      "..GgVVVMMVVVgG..",
+      ".GggVVVVVVVVggG.",
+      "GggVVVVVVVVVVggG",
+      "GG............GG",
+      "G..............G",
+      "................",
+      "................",
+      "................",
+    ],
+    // 5 萤火虫
+    [
+      "................",
+      "................",
+      "......LL........",
+      ".....LllL.......",
+      ".....LllL.......",
+      "......MM........",
+      ".....FFFF.......",
+      ".....FFFF.......",
+      "......FF........",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+      "................",
+    ],
+  ];
+
+  const creatureCanvas = document.createElement("canvas");
+  creatureCanvas.width = 256;
+  creatureCanvas.height = 32;
+  const crctx = creatureCanvas.getContext("2d");
+  CR_GRIDS.forEach((rows, tile) => {
+    const ox = tile * 16;
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        const ch = rows[y][x];
+        if (ch === ".") continue;
+        crctx.fillStyle = CR_PALETTE[ch] || "#000000";
+        crctx.fillRect(ox + x, y, 1, 1);
+      }
+    }
+  });
+  const creatureTex = new THREE.CanvasTexture(creatureCanvas);
+  creatureTex.magFilter = THREE.NearestFilter;
+  creatureTex.minFilter = THREE.NearestFilter;
+  creatureTex.generateMipmaps = false;
+
+  // 几何体按物种部件缓存共享；UV 重映射到对应瓦片（独立图集，不复用 worldMat）
+  const crGeoCache = {};
+  function crTileUV(geo, tile) {
+    const uv = geo.attributes.uv;
+    const u0 = (tile * 16 + 0.5) / 256, u1 = (tile * 16 + 15.5) / 256;
+    const v0 = (0 * 16 + 0.5) / 32, v1 = (0 * 16 + 15.5) / 32;
+    for (let i = 0; i < uv.count; i += 1) {
+      uv.setXY(i, u0 + uv.getX(i) * (u1 - u0), v0 + uv.getY(i) * (v1 - v0));
+    }
+    uv.needsUpdate = true;
+    return geo;
+  }
+  function crBox(key, w, h, d, tile) {
+    const k = "b" + key;
+    if (!crGeoCache[k]) crGeoCache[k] = crTileUV(new THREE.BoxGeometry(w, h, d), tile);
+    return crGeoCache[k];
+  }
+  function crPlane(key, w, h, tile) {
+    const k = "p" + key;
+    if (!crGeoCache[k]) crGeoCache[k] = crTileUV(new THREE.PlaneGeometry(w, h), tile);
+    return crGeoCache[k];
+  }
+
+  const creatures = [];
+  function makeCreature(species) {
+    const mat = new THREE.MeshLambertMaterial({
+      map: creatureTex, transparent: true, side: THREE.DoubleSide,
+    });
+    const g = new THREE.Group();
+    const add = (geo, px, py, pz) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(px, py, pz);
+      g.add(m);
+      return m;
+    };
+    const c = {
+      group: g, mat, species,
+      day: species === "rabbit" || species === "chick" || species === "butterfly",
+      alpha: 0, target: 0,
+      pos: new THREE.Vector3(), dir: Math.random() * Math.PI * 2,
+      stepTimer: Math.random(), hopPhase: Math.random() * 6.28,
+      baseY: 0, wingL: null, wingR: null,
+      angle: Math.random() * Math.PI * 2, cx: 0, cz: 0, radius: 2 + Math.random() * 3,
+      height: 1.5 + Math.random() * 1.5, phase: Math.random() * 6.28,
+      mode: "perch", modeT: 3 + Math.random() * 3, glideT: 0,
+      from: new THREE.Vector3(), to: new THREE.Vector3(),
+    };
+
+    if (species === "rabbit") {
+      add(crBox("rb-body", 0.70, 0.75, 0.50, CR_TILE.RABBIT), 0, 0.375, 0);
+      add(crBox("rb-head", 0.60, 0.55, 0.50, CR_TILE.RABBIT), 0, 0.78, 0.08);
+      add(crBox("rb-earL", 0.15, 0.40, 0.08, CR_TILE.RABBIT), -0.16, 1.15, 0.08);
+      add(crBox("rb-earR", 0.15, 0.40, 0.08, CR_TILE.RABBIT), 0.16, 1.15, 0.08);
+      add(crBox("rb-footL", 0.18, 0.12, 0.25, CR_TILE.RABBIT), -0.18, 0.06, 0.12);
+      add(crBox("rb-footR", 0.18, 0.12, 0.25, CR_TILE.RABBIT), 0.18, 0.06, 0.12);
+      add(crBox("rb-tail", 0.16, 0.16, 0.16, CR_TILE.RABBIT), 0, 0.42, -0.30);
+    } else if (species === "chick") {
+      add(crBox("ck-body", 0.60, 0.60, 0.50, CR_TILE.CHICK), 0, 0.30, 0);
+      add(crBox("ck-head", 0.50, 0.45, 0.45, CR_TILE.CHICK), 0, 0.72, 0.08);
+      c.wingL = add(crPlane("ck-wingL", 0.12, 0.35, CR_TILE.CHICK), -0.34, 0.38, 0);
+      c.wingR = add(crPlane("ck-wingR", 0.12, 0.35, CR_TILE.CHICK), 0.34, 0.38, 0);
+      add(crBox("ck-footL", 0.10, 0.12, 0.15, CR_TILE.CHICK), -0.13, 0.06, 0.05);
+      add(crBox("ck-footR", 0.10, 0.12, 0.15, CR_TILE.CHICK), 0.13, 0.06, 0.05);
+    } else if (species === "butterfly") {
+      add(crBox("bf-torso", 0.12, 0.40, 0.12, CR_TILE.BUTTERFLY), 0, 0, 0);
+      c.wingL = add(crPlane("bf-wingL", 0.55, 0.45, CR_TILE.BUTTERFLY), -0.28, 0, 0);
+      c.wingR = add(crPlane("bf-wingR", 0.55, 0.45, CR_TILE.BUTTERFLY), 0.28, 0, 0);
+    } else if (species === "owl") {
+      add(crBox("ow-body", 0.65, 0.70, 0.55, CR_TILE.OWL), 0, 0.35, 0);
+      add(crBox("ow-head", 0.55, 0.45, 0.50, CR_TILE.OWL), 0, 0.82, 0.04);
+      c.wingL = add(crPlane("ow-wingL", 0.40, 0.55, CR_TILE.OWL), -0.36, 0.42, 0);
+      c.wingR = add(crPlane("ow-wingR", 0.40, 0.55, CR_TILE.OWL), 0.36, 0.42, 0);
+      add(crBox("ow-earL", 0.10, 0.15, 0.08, CR_TILE.OWL), -0.16, 1.10, 0.04);
+      add(crBox("ow-earR", 0.10, 0.15, 0.08, CR_TILE.OWL), 0.16, 1.10, 0.04);
+      add(crBox("ow-footL", 0.12, 0.10, 0.15, CR_TILE.OWL), -0.15, 0.05, 0.05);
+      add(crBox("ow-footR", 0.12, 0.10, 0.15, CR_TILE.OWL), 0.15, 0.05, 0.05);
+    } else if (species === "bat") {
+      add(crBox("bt-body", 0.40, 0.45, 0.25, CR_TILE.BAT), 0, 0, 0);
+      c.wingL = add(crPlane("bt-wingL", 0.60, 0.40, CR_TILE.BAT), -0.38, 0, 0);
+      c.wingR = add(crPlane("bt-wingR", 0.60, 0.40, CR_TILE.BAT), 0.38, 0, 0);
+      add(crBox("bt-earL", 0.09, 0.14, 0.06, CR_TILE.BAT), -0.10, 0.28, 0);
+      add(crBox("bt-earR", 0.09, 0.14, 0.06, CR_TILE.BAT), 0.10, 0.28, 0);
+    }
+
+    // 初始落点：地表实心格之上、边界内（独立 Math.random，不消耗固定种子 rng）
+    const sx = 3 + Math.random() * (W - 6);
+    const sz = 3 + Math.random() * (W - 6);
+    c.pos.set(sx, 0, sz);
+    c.baseY = surfaceY(Math.floor(sx), Math.floor(sz));
+    c.cx = sx;
+    c.cz = sz;
+    g.visible = false;
+    scene.add(g);
+    creatures.push(c);
+    return c;
+  }
+
+  // 预创建到上限：白天 兔2 + 鸡3 + 蝶3；夜晚 鸮1 + 蝠3
+  makeCreature("rabbit"); makeCreature("rabbit");
+  makeCreature("chick"); makeCreature("chick"); makeCreature("chick");
+  makeCreature("butterfly"); makeCreature("butterfly"); makeCreature("butterfly");
+  makeCreature("owl");
+  makeCreature("bat"); makeCreature("bat"); makeCreature("bat");
+
+  // 萤火虫：14 个光点，单个 Points，预分配数组原地更新，不重建几何体
+  const FF_COUNT = 14;
+  const ffPos = new Float32Array(FF_COUNT * 3);
+  const ffAnchors = [];
+  for (let i = 0; i < FF_COUNT; i += 1) {
+    const ax = 24 + (Math.random() * 2 - 1) * 12;
+    const az = 24 + (Math.random() * 2 - 1) * 12;
+    const ay = surfaceY(Math.floor(ax), Math.floor(az)) + 0.6 + Math.random() * 1.0;
+    ffAnchors.push({ ax, az, ay, phase: Math.random() * Math.PI * 2, r: 0.5 + Math.random() * 0.8 });
+    ffPos[i * 3] = ax;
+    ffPos[i * 3 + 1] = ay;
+    ffPos[i * 3 + 2] = az;
+  }
+  const ffGeo = new THREE.BufferGeometry();
+  ffGeo.setAttribute("position", new THREE.BufferAttribute(ffPos, 3));
+  const ffMat = new THREE.PointsMaterial({
+    color: 0xFBE97C, size: 0.18, sizeAttenuation: true,
+    transparent: true, opacity: 0, depthWrite: false,
+    blending: THREE.AdditiveBlending,
+  });
+  const fireflies = new THREE.Points(ffGeo, ffMat);
+  fireflies.visible = false;
+  scene.add(fireflies);
+
+  function groundValid(x, z) {
+    if (x < 1.5 || x > W - 2.5 || z < 1.5 || z > W - 2.5) return false;
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const sy = surfaceY(ix, iz);
+    if (isSolid(ix, sy, iz) || isSolid(ix, sy + 1, iz)) return false;
+    return true;
+  }
+
+  function updateCreature(c, dt, t) {
+    c.target = c.day ? dayFactor : nightFactor;
+    c.alpha += (c.target - c.alpha) * Math.min(1, dt * 1.4);
+    if (c.alpha < 0.03) { c.group.visible = false; return; }
+    c.group.visible = true;
+    c.mat.opacity = c.alpha;
+    if (c.target <= 0.02) return;
+
+    if (c.species === "rabbit" || c.species === "chick") {
+      const spd = c.species === "chick" ? 1.6 : 1.0;
+      c.stepTimer -= dt;
+      if (c.stepTimer <= 0) {
+        c.dir = Math.random() * Math.PI * 2;
+        c.stepTimer = c.species === "chick" ? 0.4 + Math.random() * 0.6 : 0.6 + Math.random() * 0.8;
+      }
+      let nx = c.pos.x + Math.sin(c.dir) * spd * dt;
+      let nz = c.pos.z + Math.cos(c.dir) * spd * dt;
+      if (!groundValid(nx, nz)) { c.dir += Math.PI; nx = c.pos.x; nz = c.pos.z; }
+      c.pos.x = nx;
+      c.pos.z = nz;
+      c.baseY = surfaceY(Math.floor(c.pos.x), Math.floor(c.pos.z));
+      c.hopPhase += dt * (c.species === "rabbit" ? 6 : 8);
+      const hop = Math.abs(Math.sin(c.hopPhase)) * (c.species === "rabbit" ? 0.22 : 0.12);
+      c.group.position.set(c.pos.x, c.baseY + hop, c.pos.z);
+      c.group.rotation.y = c.dir;
+      if (c.wingL) c.wingL.rotation.z = Math.sin(t * 6 + c.phase) * 0.15;
+      if (c.wingR) c.wingR.rotation.z = -Math.sin(t * 6 + c.phase) * 0.15;
+    } else if (c.species === "butterfly") {
+      c.angle += dt * 0.5;
+      c.pos.x = c.cx + Math.cos(c.angle) * c.radius + Math.sin(t * 0.3 + c.phase) * 0.5;
+      c.pos.z = c.cz + Math.sin(c.angle) * c.radius + Math.cos(t * 0.27 + c.phase) * 0.5;
+      c.pos.x = Math.max(1.5, Math.min(W - 2.5, c.pos.x));
+      c.pos.z = Math.max(1.5, Math.min(W - 2.5, c.pos.z));
+      c.group.position.set(c.pos.x, c.height + Math.sin(t * 1.2 + c.phase) * 0.25, c.pos.z);
+      c.group.rotation.y = -c.angle;
+      const flap = Math.sin(t * 14 + c.phase) * 0.55;
+      if (c.wingL) c.wingL.rotation.z = flap;
+      if (c.wingR) c.wingR.rotation.z = -flap;
+    } else if (c.species === "owl") {
+      c.modeT -= dt;
+      if (c.mode === "perch" && c.modeT <= 0) {
+        c.mode = "glide";
+        c.glideT = 0;
+        c.from.copy(c.pos);
+        c.to.set(
+          Math.max(3, Math.min(W - 4, c.cx + (Math.random() * 2 - 1) * 6)),
+          0,
+          Math.max(3, Math.min(W - 4, c.cz + (Math.random() * 2 - 1) * 6))
+        );
+        c.to.y = surfaceY(Math.floor(c.to.x), Math.floor(c.to.z)) + 0.4;
+      }
+      if (c.mode === "glide") {
+        c.glideT += dt / 2;
+        if (c.glideT >= 1) {
+          c.mode = "perch";
+          c.modeT = 4 + Math.random() * 3;
+          c.pos.copy(c.to);
+          c.baseY = surfaceY(Math.floor(c.pos.x), Math.floor(c.pos.z));
+        } else {
+          c.pos.lerpVectors(c.from, c.to, c.glideT);
+          c.group.position.y = c.pos.y + Math.sin(c.glideT * Math.PI) * 0.6;
+        }
+      } else {
+        c.group.position.y = c.baseY + 0.4 + Math.sin(t * 0.8 + c.phase) * 0.05;
+      }
+      c.group.position.x = c.pos.x;
+      c.group.position.z = c.pos.z;
+      c.group.rotation.y = Math.sin(t * 0.3 + c.phase) * 0.4;
+      const flap = c.mode === "glide" ? Math.sin(t * 10 + c.phase) * 0.4 : 0.05;
+      if (c.wingL) c.wingL.rotation.z = flap;
+      if (c.wingR) c.wingR.rotation.z = -flap;
+    } else if (c.species === "bat") {
+      c.angle += dt * 1.4;
+      c.pos.x = c.cx + Math.cos(c.angle) * c.radius;
+      c.pos.z = c.cz + Math.sin(c.angle) * c.radius;
+      c.pos.x = Math.max(1.5, Math.min(W - 2.5, c.pos.x));
+      c.pos.z = Math.max(1.5, Math.min(W - 2.5, c.pos.z));
+      const sy = surfaceY(Math.floor(c.pos.x), Math.floor(c.pos.z));
+      c.group.position.set(c.pos.x, sy + 1.2 + Math.sin(c.angle * 3) * 0.4, c.pos.z);
+      c.group.rotation.y = -c.angle;
+      const flap = Math.sin(t * 16 + c.phase) * 0.7;
+      if (c.wingL) c.wingL.rotation.z = flap;
+      if (c.wingR) c.wingR.rotation.z = -flap;
+    }
+  }
+
+  function updateFireflies(dt, t) {
+    fireflies.visible = nightFactor > 0.05;
+    if (!fireflies.visible) return;
+    for (let i = 0; i < FF_COUNT; i += 1) {
+      const a = ffAnchors[i];
+      ffPos[i * 3] = a.ax + Math.sin(t * 0.3 + a.phase) * a.r;
+      ffPos[i * 3 + 1] = a.ay + Math.sin(t * 0.5 + a.phase * 2) * 0.35;
+      ffPos[i * 3 + 2] = a.az + Math.cos(t * 0.26 + a.phase) * a.r;
+    }
+    ffGeo.attributes.position.needsUpdate = true;
+    ffMat.opacity = nightFactor * (0.3 + 0.25 * Math.sin(t * 2));
+  }
+
+  // 首次入夜 / 黎明提示，每局各一次；答题弹窗打开时挂起不弹
+  let nightToastShown = false;
+  let dawnToastShown = false;
+  function checkPhaseToast() {
+    if (quizOpen) return;
+    if (!nightToastShown && dayTime >= 0.600 && dayTime < 0.850) {
+      toast("天黑啦，看看猫头鹰和萤火虫出来玩了～");
+      nightToastShown = true;
+    } else if (!dawnToastShown && dayTime >= 0.850) {
+      toast("天亮咯，小兔子又出来散步啦。");
+      dawnToastShown = true;
+    }
   }
 
   // 选中方块高亮框
@@ -1046,6 +1547,13 @@
       c.position.x += dt * 0.6;
       if (c.position.x > W + 15) c.position.x = -15;
     });
+    if (started) {
+      updateDayNight(dt);
+      const t = now / 1000;
+      creatures.forEach((c) => updateCreature(c, dt, t));
+      updateFireflies(dt, t);
+      checkPhaseToast();
+    }
 
     // 高亮与互动提示
     const hit = started && !quizOpen ? raycastVoxel(REACH) : null;

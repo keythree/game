@@ -1,0 +1,295 @@
+/* ============================================================
+ * 数轴青蛙跳 · 游戏专属样式（仅作用于 body.kids）
+ * 不写入 site.css / kids-math.css；通用动画类复用共享主题。
+ * ============================================================ */
+
+/* ---- 题目栏 ---- */
+body.kids .question-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+body.kids #question-kind {
+  flex: 0 0 auto;
+  padding: 5px 14px;
+  border-radius: 14px;
+  background: #6FC3E8;
+  color: #FFFFFF;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+body.kids #question-text {
+  font-size: clamp(26px, 5vw, 34px);
+  letter-spacing: 0.04em;
+  color: #4A3728;
+}
+
+/* ---- 数轴与荷叶 ---- */
+body.kids #number-line {
+  position: relative;
+  overflow-x: auto;
+  overflow-y: hidden;
+  padding: 10px 6px 6px;
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  background: rgba(111, 195, 232, 0.1);
+  -webkit-overflow-scrolling: touch;
+}
+
+body.kids #pads-track {
+  position: relative;
+  display: flex;
+  gap: 10px;
+  min-width: max-content;
+  height: 124px;
+  padding: 0 6px;
+}
+
+body.kids .pad {
+  position: relative;
+  flex: 0 0 56px;
+  width: 56px;
+  height: 56px;
+  align-self: flex-end;
+  background: #7BC96F;
+  border-radius: 50%;
+}
+
+body.kids .pad-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+body.kids .pad-num {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 22px;
+  color: #4A3728;
+}
+
+body.kids .pad.selectable {
+  cursor: pointer;
+}
+
+body.kids .pad.selectable .pad-num {
+  color: #FFFFFF;
+}
+
+body.kids .pad.current {
+  outline: 3px solid #FFA94D;
+  outline-offset: 2px;
+}
+
+body.kids .pad.landed {
+  outline: 3px solid #4A3728;
+  outline-offset: 2px;
+}
+
+/* ---- 青蛙 ---- */
+body.kids #frog {
+  position: absolute;
+  top: 44px;
+  left: 0;
+  width: 52px;
+  height: 52px;
+  z-index: 3;
+  background: #7BC96F;
+  border-radius: 50%;
+  transition: left 0.26s ease;
+}
+
+body.kids #frog img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+/* ---- 隐藏态兜底：作者 display 不覆盖 hidden 属性 ---- */
+body.kids #count-bubble[hidden],
+body.kids #hint-panel[hidden] {
+  display: none;
+}
+
+/* ---- 计数气泡 ---- */
+body.kids #count-bubble {
+  position: absolute;
+  top: 4px;
+  min-width: 42px;
+  height: 42px;
+  display: grid;
+  place-items: center;
+  padding: 0 8px;
+  background: #FFA94D;
+  color: #4A3728;
+  font-weight: 800;
+  font-size: 22px;
+  border-radius: 14px;
+  z-index: 4;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* ---- 答对星星 ---- */
+body.kids #star-pop {
+  position: absolute;
+  top: 0;
+  width: 40px;
+  height: 40px;
+  z-index: 5;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+/* ---- 答案按钮组 ---- */
+body.kids #choices {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+body.kids .choice {
+  min-width: 64px;
+  min-height: 56px;
+  padding: 10px 22px;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  background: #FFFFFF;
+  color: #4A3728;
+  font-size: 28px;
+  font-weight: 800;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+body.kids .choice:hover,
+body.kids .choice:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+body.kids .choice.correct {
+  background: #7BC96F;
+  border-color: transparent;
+  color: #FFFFFF;
+}
+
+body.kids .choice.wrong {
+  background: #FF8A80;
+  border-color: transparent;
+  color: #FFFFFF;
+  opacity: 0.7;
+}
+
+body.kids .choice:disabled {
+  cursor: default;
+}
+
+/* ---- 提示面板与可视化 ---- */
+body.kids #hint-panel {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #FFF3D6;
+  border: 1.5px dashed rgba(74, 55, 40, 0.25);
+  border-radius: 18px;
+}
+
+body.kids #hint-text {
+  margin: 0 0 10px;
+  font-size: 16px;
+  color: #4A3728;
+}
+
+body.kids #visual-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+body.kids .dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+body.kids .dots-col {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+body.kids .dots-col .dots-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: #8A7363;
+}
+
+body.kids .dots-col .dots-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 170px;
+}
+
+body.kids .mini-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: #7BC96F;
+  border: 1.5px solid rgba(74, 55, 40, 0.2);
+}
+
+body.kids .mini-dot.crossed {
+  background: #FFFFFF;
+  border: 1.5px dashed #FF8A80;
+}
+
+/* ---- 通关 overlay ---- */
+body.kids #overlay img#trophy {
+  display: block;
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 8px;
+}
+
+/* ---- 窄屏适配：数轴横向滚动，荷叶略缩小 ---- */
+@media (max-width: 720px) {
+  body.kids #pads-track {
+    gap: 8px;
+    height: 116px;
+  }
+
+  body.kids .pad {
+    flex: 0 0 52px;
+    width: 52px;
+    height: 52px;
+  }
+
+  body.kids .pad-num {
+    font-size: 20px;
+  }
+
+  body.kids #frog {
+    width: 48px;
+    height: 48px;
+  }
+
+  body.kids .choice {
+    min-width: 58px;
+    min-height: 52px;
+    font-size: 26px;
+  }
+}

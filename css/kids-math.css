@@ -1,0 +1,384 @@
+/* ============================================================
+ * 一年级数学小游戏 · 共享儿童亮色主题
+ * 仅作用于 <body class="kids">，不影响未加 .kids 的页面。
+ * 色板：奶油 #FFF8EC / 草绿 #7BC96F / 天蓝 #6FC3E8 / 暖橙 #FFA94D
+ *       珊瑚 #FF8A80 / 正文深棕 #4A3728 / 卡片白 #FFFFFF
+ * ============================================================ */
+
+/* ---- 主题变量与基础底色（覆盖 site.css 深色主题） ---- */
+body.kids {
+  --bg: #FFF8EC;
+  --bg-elev: #FFFFFF;
+  --bg-card: #FFFFFF;
+  --line: rgba(74, 55, 40, 0.14);
+  --text: #4A3728;
+  --muted: #8A7363;
+  --accent: #FFA94D;
+  --accent-2: #7BC96F;
+  --ok: #7BC96F;
+  --danger: #FF8A80;
+  --shadow: 0 10px 24px rgba(74, 55, 40, 0.12);
+  --radius: 20px;
+  color: #4A3728;
+  background:
+    radial-gradient(900px 480px at 8% -10%, rgba(123, 201, 111, 0.18), transparent 55%),
+    radial-gradient(800px 420px at 100% 0%, rgba(111, 195, 232, 0.18), transparent 50%),
+    radial-gradient(700px 400px at 50% 110%, rgba(255, 169, 77, 0.16), transparent 55%),
+    #FFF8EC;
+  line-height: 1.6;
+}
+
+body.kids a {
+  color: #6FC3E8;
+}
+
+/* ---- 游戏外壳 ---- */
+body.kids .game-shell {
+  width: min(760px, calc(100% - 24px));
+  margin: 0 auto;
+  padding: 20px 0 40px;
+}
+
+body.kids .topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+body.kids .back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: #6FC3E8;
+  font-weight: 600;
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 16px;
+}
+
+body.kids .back-link:hover,
+body.kids .back-link:focus-visible {
+  color: #4A3728;
+  background: rgba(111, 195, 232, 0.16);
+}
+
+/* ---- 标题区 ---- */
+body.kids .game-header {
+  margin-bottom: 16px;
+}
+
+body.kids .game-header h1 {
+  margin: 0 0 10px;
+  color: #4A3728;
+  font-size: clamp(30px, 5vw, 42px);
+  letter-spacing: 0.04em;
+}
+
+body.kids .lead,
+body.kids .game-header p {
+  margin: 0;
+  max-width: 40em;
+  color: #8A7363;
+  font-size: 16px;
+}
+
+/* ---- 状态栏 HUD ---- */
+body.kids .hud {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  margin-bottom: 16px;
+}
+
+body.kids .stat {
+  padding: 12px 14px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  text-align: center;
+}
+
+body.kids .stat span {
+  display: block;
+  color: #8A7363;
+  font-size: 14px;
+  margin-bottom: 2px;
+}
+
+body.kids .stat strong {
+  display: block;
+  color: #4A3728;
+  font-size: 28px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---- 面板 ---- */
+body.kids .panel {
+  position: relative;
+  padding: 16px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--line);
+  border-radius: 24px;
+  box-shadow: var(--shadow);
+}
+
+body.kids .board-stage {
+  position: relative;
+}
+
+/* ---- 工具栏与按钮 ---- */
+body.kids .toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+body.kids .btn {
+  appearance: none;
+  min-height: 48px;
+  min-width: 48px;
+  padding: 12px 20px;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  background: #FFFFFF;
+  color: #4A3728;
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+body.kids .btn:hover,
+body.kids .btn:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow);
+  outline: none;
+}
+
+body.kids .btn:active {
+  transform: translateY(0);
+}
+
+body.kids .btn-primary {
+  background: #FFA94D;
+  color: #4A3728;
+  border-color: transparent;
+  font-weight: 700;
+}
+
+body.kids .btn-primary:hover,
+body.kids .btn-primary:focus-visible {
+  background: #FFB866;
+}
+
+/* ---- 提示语 ---- */
+body.kids .hint {
+  margin: 14px 0 0;
+  color: #8A7363;
+  font-size: 15px;
+}
+
+/* ---- 遮罩层 ---- */
+body.kids .overlay {
+  position: absolute;
+  inset: 0;
+  display: none;
+  place-items: center;
+  text-align: center;
+  background: rgba(255, 248, 236, 0.94);
+  border: 1.5px solid var(--line);
+  border-radius: 20px;
+  backdrop-filter: blur(6px);
+  padding: 20px;
+  z-index: 2;
+  color: #4A3728;
+}
+
+body.kids .overlay.is-visible {
+  display: grid;
+}
+
+body.kids .overlay h2 {
+  margin: 0 0 8px;
+  color: #4A3728;
+  font-size: clamp(26px, 5vw, 34px);
+}
+
+body.kids .overlay p {
+  margin: 0 0 16px;
+  color: #8A7363;
+  font-size: 17px;
+}
+
+body.kids .overlay-actions {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+/* ---- 方向控制盘 ---- */
+body.kids .dpad {
+  display: none;
+  width: 180px;
+  margin: 16px auto 0;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+body.kids .dpad button {
+  height: 48px;
+  min-width: 48px;
+  border: 1.5px solid var(--line);
+  border-radius: 16px;
+  background: #FFFFFF;
+  color: #4A3728;
+  font-size: 18px;
+  font-weight: 600;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+}
+
+body.kids .dpad button:active {
+  background: #FFF3D6;
+}
+
+body.kids .dpad .up { grid-column: 2; }
+body.kids .dpad .left { grid-column: 1; }
+body.kids .dpad .down { grid-column: 2; }
+body.kids .dpad .right { grid-column: 3; grid-row: 2; }
+
+/* ============================================================
+ * 新增通用组件（三个游戏共用）
+ * ============================================================ */
+
+/* ---- 十格盘 2×5 ---- */
+body.kids .tenframe {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  max-width: 420px;
+  margin: 0 auto;
+}
+
+body.kids .tenframe .cell {
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  background: #FFF8EC;
+  border: 1.5px dashed rgba(74, 55, 40, 0.28);
+  border-radius: 14px;
+}
+
+body.kids .tenframe .dot {
+  width: 70%;
+  height: 70%;
+  border-radius: 50%;
+  background: #7BC96F;
+  border: 1.5px solid rgba(74, 55, 40, 0.2);
+}
+
+/* ---- 顶部鼓励语提示条 ---- */
+body.kids .kids-toast {
+  position: fixed;
+  top: 16px;
+  left: 50%;
+  transform: translate(-50%, -16px);
+  max-width: calc(100% - 32px);
+  padding: 12px 22px;
+  background: #7BC96F;
+  color: #FFFFFF;
+  border-radius: 999px;
+  font-size: 18px;
+  font-weight: 700;
+  box-shadow: var(--shadow);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+  z-index: 20;
+}
+
+body.kids .kids-toast.is-visible {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ---- 反馈动画 ---- */
+body.kids .anim-pop {
+  animation: kf-pop 0.35s ease;
+}
+
+body.kids .anim-shake {
+  animation: kf-shake 0.45s ease;
+}
+
+body.kids .anim-cheer {
+  animation: kf-cheer 0.6s ease;
+}
+
+/* ============================================================
+ * 移动端自适应
+ * ============================================================ */
+@media (max-width: 720px) {
+  body.kids .game-shell {
+    padding: 14px 0 32px;
+  }
+
+  body.kids .hud {
+    grid-template-columns: 1fr 1fr;
+  }
+
+  body.kids .hud .stat:last-child {
+    grid-column: 1 / -1;
+  }
+
+  body.kids .stat strong {
+    font-size: 28px;
+  }
+
+  body.kids .panel {
+    padding: 12px;
+  }
+
+  body.kids .btn {
+    min-height: 48px;
+    padding: 10px 16px;
+    font-size: 17px;
+  }
+
+  body.kids .hint {
+    font-size: 14px;
+  }
+
+  body.kids .dpad {
+    display: grid;
+  }
+}
+
+/* ---- 动画关键帧（不参与 body.kids 作用域限制） ---- */
+@keyframes kf-pop {
+  0% { transform: scale(0.7); }
+  60% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes kf-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-8px); }
+  40% { transform: translateX(8px); }
+  60% { transform: translateX(-6px); }
+  80% { transform: translateX(6px); }
+}
+
+@keyframes kf-cheer {
+  0% { transform: scale(1) translateY(0); }
+  40% { transform: scale(1.1) translateY(-12px); }
+  100% { transform: scale(1) translateY(0); }
+}

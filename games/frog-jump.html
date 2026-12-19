@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>数轴青蛙跳</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/site.css" />
+    <link rel="stylesheet" href="../css/kids-math.css" />
+    <link rel="stylesheet" href="../css/frog-jump.css" />
+  </head>
+  <body class="kids">
+    <main class="game-shell">
+      <div class="topbar">
+        <a class="back-link" href="../index.html">← 返回游戏列表</a>
+      </div>
+      <header class="game-header">
+        <h1>数轴青蛙跳</h1>
+        <p class="lead">看题目想得数，点对应的荷叶；小青蛙一格一格跳过去，边跳边数数。</p>
+      </header>
+
+      <div class="hud">
+        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
+        <div class="stat"><span>最高分</span><strong id="best">0</strong></div>
+        <div class="stat"><span>第几题</span><strong id="round">第 1 / 8 题</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="question-bar">
+          <span id="question-kind">加法</span>
+          <strong id="question-text">5 + 3 = ?</strong>
+        </div>
+
+        <div class="board-stage">
+          <div id="number-line" aria-label="数轴 0 到 20">
+            <div id="pads-track">
+              <div id="frog" aria-hidden="true"><img src="../assets/frog.svg" alt="" /></div>
+              <div id="count-bubble" hidden></div>
+            </div>
+          </div>
+
+          <div class="overlay" id="overlay">
+            <div>
+              <img id="trophy" src="../assets/trophy.svg" alt="奖杯" />
+              <h2 id="overlay-title">青蛙到家啦！</h2>
+              <p id="overlay-text">干得漂亮。</p>
+              <div class="overlay-actions">
+                <button class="btn btn-primary" id="overlay-restart" type="button">再来一局</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div id="choices" role="group" aria-label="答案选项"></div>
+
+        <div class="toolbar">
+          <button class="btn btn-primary" id="restart" type="button">重新开始</button>
+          <button class="btn" id="level-toggle" type="button">入门</button>
+        </div>
+
+        <p class="hint">点击或轻触荷叶或答案按钮。键盘：左右方向键选择，回车或空格确认，R 重新开始。</p>
+
+        <div id="hint-panel" hidden>
+          <p id="hint-text">💡</p>
+          <div id="visual-panel"></div>
+        </div>
+      </section>
+    </main>
+
+    <div class="kids-toast" id="toast"></div>
+
+    <script src="../js/math-questions.js"></script>
+    <script src="../js/frog-jump.js"></script>
+  </body>
+</html>

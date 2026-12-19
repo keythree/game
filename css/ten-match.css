@@ -1,0 +1,120 @@
+/* ============================================================
+ * 凑十翻牌 · 专属样式（仅作用于 body.kids）
+ * 复用 site.css 的 3D 翻牌骨架与 kids-math.css 的通用组件
+ * ============================================================ */
+
+body.kids .memory-board {
+  gap: 10px;
+  width: min(100%, 460px);
+}
+
+body.kids .memory-card {
+  position: relative;
+}
+
+/* ---- 牌面正面 ---- */
+body.kids .memory-front {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  background: #FFFFFF;
+  border: 1.5px solid var(--line);
+}
+
+body.kids .card-number {
+  font-size: clamp(28px, 7vw, 36px);
+  font-weight: 800;
+  color: #4A3728;
+  line-height: 1;
+}
+
+body.kids .card-dots {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  justify-content: center;
+  max-width: 72%;
+}
+
+body.kids .card-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #7BC96F;
+  border: 1.5px solid rgba(74, 55, 40, 0.2);
+}
+
+body.kids .card-formula {
+  font-size: clamp(20px, 5.5vw, 28px);
+  font-weight: 700;
+  color: #4A3728;
+}
+
+/* ---- 牌背 ---- */
+body.kids .memory-back {
+  background: linear-gradient(160deg, #6FC3E8, #4FA8D6);
+  border: 1.5px solid var(--line);
+}
+
+body.kids .card-back-img {
+  position: absolute;
+  inset: 12%;
+  width: 76%;
+  height: 76%;
+  object-fit: contain;
+}
+
+body.kids .card-back-fallback {
+  font-size: 22px;
+  font-weight: 700;
+  color: #FFFFFF;
+}
+
+/* ---- 配对成功星星反馈 ---- */
+body.kids .card-star {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  width: 34px;
+  height: 34px;
+  z-index: 3;
+  animation: kf-pop 0.6s ease;
+  pointer-events: none;
+}
+
+/* ---- 通关遮罩 ---- */
+body.kids .overlay-trophy {
+  width: 72px;
+  height: 72px;
+  margin: 0 auto 8px;
+}
+
+/* ---- 错题提示面板 ---- */
+body.kids #hint-panel {
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: #FFF8EC;
+  border: 1.5px dashed rgba(74, 55, 40, 0.28);
+  border-radius: 18px;
+}
+
+body.kids #hint-text {
+  margin: 0 0 8px;
+  color: #4A3728;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+body.kids #visual-panel {
+  max-width: 320px;
+  margin: 0 auto;
+}
+
+@media (max-width: 720px) {
+  body.kids .card-dot {
+    width: 8px;
+    height: 8px;
+  }
+}

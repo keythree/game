@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>算术贪吃蛇</title>
+    <link rel="icon" href="../favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="../css/site.css" />
+    <link rel="stylesheet" href="../css/kids-math.css" />
+    <link rel="stylesheet" href="../css/math-snake.css" />
+  </head>
+  <body class="kids">
+    <main class="game-shell">
+      <div class="topbar">
+        <a class="back-link" href="../index.html">← 返回游戏列表</a>
+      </div>
+      <header class="game-header">
+        <h1>算术贪吃蛇</h1>
+        <p class="lead">先看题目等于几，再让小蛇去吃写着正确答案的苹果；吃错了没关系。</p>
+      </header>
+
+      <div class="hud">
+        <div class="stat"><span>得分</span><strong id="score">0</strong></div>
+        <div class="stat"><span>最高分</span><strong id="best">0</strong></div>
+        <div class="stat"><span>长度</span><strong id="length">3</strong></div>
+      </div>
+
+      <section class="panel">
+        <div class="question-bar">
+          <span id="question-kind">入门加法</span>
+          <strong id="question-text">? = ?</strong>
+          <span id="round">第 1 / 10 题</span>
+        </div>
+
+        <div class="board-stage">
+          <div class="snake-wrap">
+            <canvas id="snake-canvas" width="520" height="520" aria-label="算术贪吃蛇棋盘"></canvas>
+          </div>
+          <div class="overlay" id="overlay">
+            <div>
+              <img id="trophy-img" class="trophy-img" src="../assets/trophy.svg" alt="奖杯" />
+              <h2 id="overlay-title">已暂停</h2>
+              <p id="overlay-text">按空格或点击继续。</p>
+              <div class="overlay-actions">
+                <button class="btn btn-primary" id="overlay-restart" type="button">继续</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="dpad" aria-label="方向键">
+          <button class="up" type="button" data-dir="up" aria-label="向上">▲</button>
+          <button class="left" type="button" data-dir="left" aria-label="向左">◀</button>
+          <button class="down" type="button" data-dir="down" aria-label="向下">▼</button>
+          <button class="right" type="button" data-dir="right" aria-label="向右">▶</button>
+        </div>
+
+        <div class="toolbar">
+          <button class="btn btn-primary" id="restart" type="button">重新开始</button>
+          <button class="btn" id="pause" type="button">暂停</button>
+          <button class="btn" id="level-toggle" type="button">入门</button>
+        </div>
+
+        <p class="hint">方向键或 WASD 移动，空格暂停，R 重新开始。手机可滑动或使用下方方向键。</p>
+        <div id="hint-panel" hidden>
+          <p id="hint-text"></p>
+          <div id="visual-panel"></div>
+        </div>
+      </section>
+    </main>
+
+    <div class="kids-toast" id="toast" role="status"></div>
+
+    <script src="../js/math-questions.js"></script>
+    <script src="../js/math-snake.js"></script>
+  </body>
+</html>
