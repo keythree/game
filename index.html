@@ -13,59 +13,104 @@
         <p class="eyebrow">浏览器小游戏</p>
         <h1>随手玩一局</h1>
         <p class="lead">
-          八款浏览器小游戏，无需安装、无需联网，打开就能玩。还有 3D 数学世界和三款一年级数学小游戏，边玩边练口算。
+          八款游戏，打开就能玩。休闲小游戏适合短暂休息；一年级数学游戏边玩边练口算。
         </p>
+        <nav class="category-jump" aria-label="游戏分类">
+          <a class="jump-chip jump-casual" href="#casual">休闲小游戏 · 4</a>
+          <a class="jump-chip jump-math" href="#math">一年级数学 · 4</a>
+        </nav>
       </header>
 
-      <section class="game-grid" aria-label="游戏列表">
-        <a class="game-card" href="games/snake.html">
-          <div class="game-icon" aria-hidden="true">🐍</div>
-          <h2>贪吃蛇</h2>
-          <p>控制小蛇吃掉食物并不断变长。撞墙或咬到自己就会结束。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/2048.html">
-          <div class="game-icon" aria-hidden="true">🔢</div>
-          <h2>2048</h2>
-          <p>滑动合并相同数字，一步步合成 2048。棋盘填满且无法移动时结束。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/memory.html">
-          <div class="game-icon" aria-hidden="true">🃏</div>
-          <h2>记忆翻牌</h2>
-          <p>翻开卡片找出全部配对。用更少的步数和更短的时间拿到更高分数。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/brick.html">
-          <div class="game-icon" aria-hidden="true">🧱</div>
-          <h2>打砖块</h2>
-          <p>移动挡板接住小球，击碎全部砖块。漏球会失去生命，生命用尽即结束。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/ten-match.html">
-          <div class="game-icon" aria-hidden="true">🎴</div>
-          <h2>凑十翻牌</h2>
-          <p>翻开两张牌，数字相加等于 10 就配对成功。找齐 8 对，练熟凑十法。适合一年级。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/math-snake.html">
-          <div class="game-icon" aria-hidden="true">🍎</div>
-          <h2>算术贪吃蛇</h2>
-          <p>看题目，操控小蛇吃掉写着正确答案的苹果。吃错不慌张，有提示帮你再想想。适合一年级。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/frog-jump.html">
-          <div class="game-icon" aria-hidden="true">🐸</div>
-          <h2>数轴青蛙跳</h2>
-          <p>帮小青蛙在数轴上跳到正确答案的荷叶，一格一格接着数，加法减法都直观。适合一年级。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
-        <a class="game-card" href="games/math-world.html">
-          <div class="game-icon" aria-hidden="true">⛏️</div>
-          <h2>数学世界</h2>
-          <p>3D 方块世界大冒险：寻找数学宝箱，答题赢方块，建造自己的城堡。适合一年级。</p>
-          <span class="go">开始游戏 →</span>
-        </a>
+      <section class="game-section game-section-casual" id="casual" aria-labelledby="casual-title">
+        <div class="section-head">
+          <p class="section-kicker">休闲</p>
+          <h2 id="casual-title">休闲小游戏</h2>
+          <p>四款经典小游戏，规则清楚，一局几分钟。</p>
+        </div>
+        <div class="game-grid">
+          <a class="game-card game-card-casual" href="games/snake.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🐍</div>
+              <span class="game-tag">休闲</span>
+            </div>
+            <h3>贪吃蛇</h3>
+            <p>控制小蛇吃掉食物并不断变长。撞墙或咬到自己就会结束。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+          <a class="game-card game-card-casual" href="games/2048.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🔢</div>
+              <span class="game-tag">休闲</span>
+            </div>
+            <h3>2048</h3>
+            <p>滑动合并相同数字，一步步合成 2048。棋盘填满且无法移动时结束。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+          <a class="game-card game-card-casual" href="games/memory.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🃏</div>
+              <span class="game-tag">休闲</span>
+            </div>
+            <h3>记忆翻牌</h3>
+            <p>翻开卡片找出全部配对。用更少的步数和更短的时间拿到更高分数。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+          <a class="game-card game-card-casual" href="games/brick.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🧱</div>
+              <span class="game-tag">休闲</span>
+            </div>
+            <h3>打砖块</h3>
+            <p>移动挡板接住小球，击碎全部砖块。漏球会失去生命，生命用尽即结束。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+        </div>
+      </section>
+
+      <section class="game-section game-section-math" id="math" aria-labelledby="math-title">
+        <div class="section-head">
+          <p class="section-kicker">一年级</p>
+          <h2 id="math-title">一年级数学</h2>
+          <p>四款口算练习，答错有提示，适合边玩边练。</p>
+        </div>
+        <div class="game-grid">
+          <a class="game-card game-card-math" href="games/ten-match.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🎴</div>
+              <span class="game-tag">一年级</span>
+            </div>
+            <h3>凑十翻牌</h3>
+            <p>翻开两张牌，数字相加等于 10 就配对成功。找齐 8 对，练熟凑十法。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+          <a class="game-card game-card-math" href="games/math-snake.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🍎</div>
+              <span class="game-tag">一年级</span>
+            </div>
+            <h3>算术贪吃蛇</h3>
+            <p>看题目，操控小蛇吃掉写着正确答案的苹果。吃错不慌张，有提示帮你再想想。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+          <a class="game-card game-card-math" href="games/frog-jump.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">🐸</div>
+              <span class="game-tag">一年级</span>
+            </div>
+            <h3>数轴青蛙跳</h3>
+            <p>帮小青蛙在数轴上跳到正确答案的荷叶，一格一格接着数，加法减法都直观。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+          <a class="game-card game-card-math" href="games/math-world.html">
+            <div class="game-card-top">
+              <div class="game-icon" aria-hidden="true">⛏️</div>
+              <span class="game-tag">一年级</span>
+            </div>
+            <h3>数学世界</h3>
+            <p>3D 方块世界大冒险：寻找数学宝箱，答题赢方块，建造自己的城堡。</p>
+            <span class="go">开始游戏 →</span>
+          </a>
+        </div>
       </section>
 
       <p class="site-footer">键盘、鼠标和触屏都可以玩。每局都可以随时重新开始。</p>
